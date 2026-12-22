@@ -91,12 +91,12 @@ FFmpeg-এর decoder আছে কিন্তু আমাদের test file 
 
 | Platform | প্রথম download | Disk-এ থাকে |
 |---|---|---|
-| Windows 10/11 | FFmpeg essentials `.7z` **36.7 MB** (একবারই) | শুধু `ffmpeg.exe` **~111 MB** — নিচে সৎ ব্যাখ্যা |
-| Linux | player ~0.1 MB + system FFmpeg (package manager, shared library) | player ~0.1 MB + system package |
-| macOS | player ~0.1 MB + Homebrew FFmpeg | player ~0.1 MB + brew package |
-| Android Termux | player ~0.1 MB + `pkg` FFmpeg/Python (shared) | ছোট, shared library |
+| Windows 10/11 | FFmpeg essentials `.7z` **36.7 MB** (একবারই) | শুধু `ffmpeg.exe` **110.6 MB** — নিচে সৎ ব্যাখ্যা |
+| Linux | player ~0.1 MB + system FFmpeg (shared library; desktop-এ বেশিরভাগ dependency আগেই থাকে) | player ~0.1 MB + shared lib (~31 MB core) |
+| macOS | player ~0.1 MB + Homebrew FFmpeg (static build নিলে evermeet 26.6 MB zip) | player ~0.1 MB + brew package (static হলে 78 MiB) |
+| Android Termux | `pkg` ffmpeg 12.1 MB + python 4.9 MB (+ dependency, আসল device-এ মাপা বাকি) | ffmpeg 37.7 MiB + python 25.9 MiB (package হিসাব) |
 
-**Windows disk size নিয়ে সৎ কথা:** download 36.7 MB-তে নেমেছে (আগে ~119 MB zip ছিল), আর ffplay/ffprobe/docs ফেলে দিয়ে শুধু `ffmpeg.exe` রাখা হয় (আগের দুই exe মিলিয়ে ~221 MB ছিল, এখন ~111 MB)। কিন্তু full-codec FFmpeg-এর একটা exe-ই ~111 MB — সব codec রেখে এর চেয়ে ছোট official build নেই। Codec বাদ দিয়ে ছোট করা হয়নি, কারণ তাহলে "any codec" কথাটা মিথ্যা হয়ে যেত। আরও ছোট চাইলে option: (1) UPX দিয়ে compress (~40 MB হতে পারে, কিন্তু antivirus false-positive + ধীর start-এর ঝুঁকি), (2) নিজস্ব minimal build (কিছু codec যাবে)। কোনটা চাও বললে সেভাবে করা যাবে।
+**Windows disk size নিয়ে সৎ কথা:** download 36.7 MB-তে নেমেছে (আগে ~119 MB zip ছিল), আর ffplay/ffprobe/docs ফেলে দিয়ে শুধু `ffmpeg.exe` রাখা হয় (আগের দুই exe মিলিয়ে ~221 MB ছিল, এখন ~111 MB)। কিন্তু full-codec FFmpeg-এর একটা exe-ই ~111 MB — সব codec রেখে এর চেয়ে ছোট official build নেই। Codec বাদ দিয়ে ছোট করা হয়নি, কারণ তাহলে "any codec" কথাটা মিথ্যা হয়ে যেত। আরও ছোট চাইলে option: (1) **UPX-packed ffmpeg.exe — মেপে দেখা 35.3 MB** download-ও disk-ও, সব codec থাকে; ঝুঁকি হলো antivirus false-positive আর প্রতিবার চালুর সময় ~110 MB RAM-এ decompress (ধীর cold start), আসল Windows-এ test ছাড়া ship করা ঠিক হবে না। (2) নিজস্ব minimal build (কিছু codec যাবে)। কোনটা চাও বললে সেভাবে করা যাবে।
 
 ## ⚠ সৎ limit
 
