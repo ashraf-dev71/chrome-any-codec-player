@@ -152,7 +152,7 @@ body.lite .stage:after{display:none}
 </style></head><body>
 <header>
 <div class="logo" title="Chrome Dark Ring logo"><!-- LOGO SVG (single source: logo.svg) --><svg viewBox="0 0 512 512"><rect x="36" y="36" width="440" height="440" rx="118" fill="#0d1424" stroke="#ffffff" stroke-opacity=".28" stroke-width="3"/><path d="M256 96 A160 160 0 0 1 395 336" fill="none" stroke="#ea4335" stroke-width="34" stroke-linecap="round"/><path d="M395 336 A160 160 0 0 1 117 336" fill="none" stroke="#fbbc05" stroke-width="34" stroke-linecap="round"/><path d="M117 336 A160 160 0 0 1 256 96" fill="none" stroke="#34a853" stroke-width="34" stroke-linecap="round"/><circle cx="256" cy="256" r="88" fill="#4285f4"/><path d="M232 212 L304 256 L232 300 Z" fill="#fff"/></svg></div>
-<div><h1>Chrome <span>Any-Codec</span> Player</h1><div class="sub">PowerShell server • Windows 10 • HP Pavilion g4 friendly</div></div>
+<div><h1>Chrome <span>Any-Codec</span> Player</h1><div class="sub">Local server • Any codec • Old-PC friendly</div></div>
 <div class="pill">
 <span class="badge" id="serverBadge">● Server</span>
 <span class="badge blue" id="ffmpegBadge">FFmpeg…</span>
@@ -407,10 +407,10 @@ function subMenu(){var p=S.probe;if(!p){toast('আগে একটা ভিড�
 function speedMenu(){var speeds=[0.5,0.75,1,1.25,1.5,1.75,2];var html='<h3>⏩ SPEED</h3>';
  speeds.forEach(function(s){html+='<div class="item'+(S.speed===s?' sel':'')+'" data-act="speed" data-val="'+s+'"><span>'+s+'×</span><span>'+(S.speed===s?'✓':'')+'</span></div>'});
  openMenu(html)}
-function qualityMenu(){var opts=[['auto','Auto 720p — সেরা balance (g4)'],['480','480p Fast — সবচেয়ে হালকা'],['original','Original — downscale ছাড়া']];
+function qualityMenu(){var opts=[['auto','Auto 720p — সেরা balance (recommended)'],['480','480p Fast — সবচেয়ে হালকা'],['original','Original — downscale ছাড়া']];
  var html='<h3>🎞 QUALITY</h3>';
  opts.forEach(function(o){html+='<div class="item'+(S.quality===o[0]?' sel':'')+'" data-act="quality" data-val="'+o[0]+'"><span>'+o[1]+'</span><span>'+(S.quality===o[0]?'✓':'')+'</span></div>'});
- html+='<div class="note">H.264 ফাইল Direct/Remux-এ original quality-তেই চলবে। Transcode দরকার হলে Auto 720p g4-এর জন্য হালকা।</div>';
+ html+='<div class="note">H.264 ফাইল Direct/Remux-এ original quality-তেই চলবে। Transcode দরকার হলে Auto 720p পুরনো PC-র জন্য হালকা।</div>';
  openMenu(html)}
 function settingsMenu(){var html='<h3>⚙ SETTINGS</h3>';
  html+='<div class="item" data-act="aspect"><span>Aspect: '+S.aspect+'</span><span>⇄</span></div>';

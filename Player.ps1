@@ -1,5 +1,5 @@
 <#
-  Chrome Any-Codec Player - Windows 10 / built-in PowerShell 5.1
+  Chrome Any-Codec Player - Windows 10/11, built-in PowerShell 5.1
   No Python, no Node, nothing to install.
   Fully offline after first run: binds 127.0.0.1 only, no telemetry,
   no update checks, player.html has zero external requests.
@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Continue'
 $Root = $PSScriptRoot
 if (-not $Root) { $Root = (Get-Location).Path }
 $IsWin = ($env:OS -eq 'Windows_NT')
-$Version = '1.0.0'
+$Version = '1.1.0'
 
 function Write-Step($msg) { Write-Host ('  ' + $msg) -ForegroundColor Cyan }
 function Write-Ok($msg)   { Write-Host ('  OK  ' + $msg) -ForegroundColor Green }
@@ -24,7 +24,7 @@ function Write-Warn2($msg){ Write-Host ('  !!  ' + $msg) -ForegroundColor Yellow
 
 Write-Host ''
 Write-Host '  ============================================' -ForegroundColor DarkYellow
-Write-Host '   Chrome Any-Codec Player v1.0.0' -ForegroundColor White
+Write-Host '   Chrome Any-Codec Player v1.1.0' -ForegroundColor White
 Write-Host '   Any codec video -> Chrome, custom player' -ForegroundColor Gray
 Write-Host '  ============================================' -ForegroundColor DarkYellow
 Write-Host ''
