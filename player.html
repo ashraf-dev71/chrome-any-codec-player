@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chrome Any-Codec Player</title>
+<!-- LOGO: Chrome Dark Ring (option 3, user picked). To swap logo, replace this favicon + the .logo svg in header + logo.svg -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%220%200%20512%20512%22%3E%3Crect%20x%3D%2236%22%20y%3D%2236%22%20width%3D%22440%22%20height%3D%22440%22%20rx%3D%22118%22%20fill%3D%22%230d1424%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%22.28%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M256%2096%20A160%20160%200%200%201%20395%20336%22%20fill%3D%22none%22%20stroke%3D%22%23ea4335%22%20stroke-width%3D%2234%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M395%20336%20A160%20160%200%200%201%20117%20336%22%20fill%3D%22none%22%20stroke%3D%22%23fbbc05%22%20stroke-width%3D%2234%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M117%20336%20A160%20160%200%200%201%20256%2096%22%20fill%3D%22none%22%20stroke%3D%22%2334a853%22%20stroke-width%3D%2234%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%22256%22%20cy%3D%22256%22%20r%3D%2288%22%20fill%3D%22%234285f4%22%2F%3E%3Cpath%20d%3D%22M232%20212%20L304%20256%20L232%20300%20Z%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E">
+<style>
+*{box-sizing:border-box;margin:0;font-family:Segoe UI,system-ui,Arial,sans-serif}
+body{background:#0b0e14;color:#e8ecf4;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+button{cursor:pointer;font-family:inherit}
+header{height:58px;flex:none;display:flex;align-items:center;gap:13px;padding:0 18px;border-bottom:1px solid #ffffff1c;background:linear-gradient(135deg,#ffffff14,#ffffff05),#0d1322cc;backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 1px 0 #ffffff38,inset 0 -18px 28px #ffffff08,0 14px 34px #0005;animation:fadein .45s ease both;z-index:5}
+.logo{width:40px;height:40px;flex:none;animation:pulse 2.6s ease-in-out infinite}
+.logo svg{width:100%;height:100%;display:block;filter:drop-shadow(0 6px 14px #0009)}
+h1{font-size:17px;letter-spacing:.2px}h1 span{color:#ffb03a}
+.sub{font-size:11px;color:#8b96b0;margin-top:1px}
+.pill{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.badge{font-size:11px;font-weight:700;padding:6px 10px;border-radius:999px;background:#17251bcc;color:#5ee08a;border:1px solid #245233;backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 #ffffff2e;transition:transform .16s ease,filter .16s ease}
+.badge.blue{background:#14213acc;color:#7db4ff;border-color:#274a7d}
+.badge.glass{background:#ffffff14;color:#dbeafe;border-color:#ffffff33}
+.badge.warn{background:#3d2c10cc;color:#ffbe55;border-color:#7a5a1e}
+.badge.bad{background:#3d1414cc;color:#ff8a8a;border-color:#7d2727}
+button.badge:hover{transform:translateY(-1px) scale(1.04);filter:brightness(1.15)}
+button.badge.on{background:#ff5a3c;color:#fff;border-color:#ff5a3c}
+main{flex:1;display:flex;min-height:0}
+aside{width:332px;flex:none;border-right:1px solid #ffffff1c;display:flex;flex-direction:column;background:linear-gradient(135deg,#ffffff10,#ffffff04),#0d1322d9;backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 1px 0 #ffffff30;animation:slideL .5s cubic-bezier(.2,.9,.25,1) both;transition:margin-left .35s cubic-bezier(.2,.9,.25,1),opacity .3s ease}
+body.theatre aside{margin-left:-332px;opacity:0;pointer-events:none}
+.path{display:flex;gap:8px;padding:14px 14px 10px}
+.path input{flex:1;min-width:0;background:#ffffff10;border:1px solid #ffffff22;color:#dbe4f5;border-radius:9px;padding:9px 11px;font-size:12px;outline:none;transition:border-color .18s ease,box-shadow .18s ease}
+.path input:focus{border-color:#ffb03a;box-shadow:0 0 0 3px #ffb03a33}
+.path button{background:linear-gradient(135deg,#ff5a3c,#ff7a3c);border:0;color:#fff;font-weight:800;border-radius:9px;padding:0 15px;box-shadow:inset 0 1px 0 #ffffff55,0 8px 18px #ff5a3c44;transition:transform .16s ease,filter .16s ease}
+.path button:hover{transform:translateY(-1px);filter:brightness(1.1)}
+.search{padding:0 14px 10px}
+.search input{width:100%;background:#ffffff0a;border:1px solid #ffffff1c;color:#dbe4f5;border-radius:9px;padding:8px 11px;font-size:12px;outline:none;transition:border-color .18s ease}
+.search input:focus{border-color:#7db4ff}
+.quick{display:flex;gap:7px;padding:0 14px 12px;flex-wrap:wrap}
+.quick button{background:#ffffff10;border:1px solid #ffffff22;color:#aeb9d2;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:700;transition:transform .16s ease,background .16s ease,color .16s ease}
+.quick button:hover{transform:translateY(-1px) scale(1.05)}
+.quick button.on{background:#ff5a3c;color:#fff;border-color:#ff5a3c}
+.list{overflow:auto;padding:2px 10px 14px;scrollbar-width:thin;scrollbar-color:#33456e transparent}
+.list::-webkit-scrollbar{width:8px}.list::-webkit-scrollbar-thumb{background:#33456e;border-radius:99px}
+.file{display:flex;gap:11px;padding:11px 10px;margin-bottom:7px;border-radius:13px;cursor:pointer;background:#ffffff08;border:1px solid #ffffff14;backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 #ffffff22;animation:rise .55s cubic-bezier(.2,.9,.25,1) both;transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.file:hover{transform:translateX(4px) scale(1.012);background:#ffffff12}
+.file:active{transform:scale(.985)}
+.file.active{background:linear-gradient(135deg,#ff5a3c33,#ffb03a22),#ffffff10;border-color:#ffb03a88;box-shadow:inset 0 1px 0 #ffffff33,0 10px 30px #0006}
+.thumb{width:58px;height:42px;border-radius:9px;flex:none;display:grid;place-items:center;font-size:16px;color:#fff;box-shadow:inset 0 1px 0 #ffffff44}
+.t0{background:linear-gradient(135deg,#3a2b6b,#8b3dff)}.t1{background:linear-gradient(135deg,#0d4d4d,#17a398)}.t2{background:linear-gradient(135deg,#6b2b2b,#e05252)}.t3{background:linear-gradient(135deg,#274a7d,#3d8bff)}.t4{background:linear-gradient(135deg,#5c4a12,#d9a514)}.t5{background:linear-gradient(135deg,#3d3d3d,#777)}
+.folder .thumb{background:linear-gradient(135deg,#7a5a1e,#d9a514);font-size:19px}
+.fname{font-size:12.5px;font-weight:700;line-height:1.35;word-break:break-word}
+.meta{font-size:10.5px;color:#8b96b0;margin-top:3px}
+.tags{margin-top:5px;display:flex;gap:5px;flex-wrap:wrap}
+.tag{font-size:9.5px;font-weight:900;letter-spacing:.4px;padding:2.5px 6px;border-radius:5px;background:#232f4d;color:#9fc0ff;animation:pop .35s ease both}
+.tag.hevc{background:#3a2450;color:#cf9fff}.tag.av1{background:#123c33;color:#4fe0b8}.tag.ok{background:#17301f;color:#5ee08a}.tag.warn{background:#3d2c10;color:#ffbe55}
+.empty{padding:26px 16px;text-align:center;color:#8b96b0;font-size:12.5px;line-height:1.7;animation:fadein .4s ease both}
+section{flex:1;display:flex;flex-direction:column;min-width:0;background:#05070b}
+.stage{flex:1;position:relative;overflow:hidden;background:radial-gradient(520px 300px at 78% 12%,#3d8bff55,transparent),radial-gradient(560px 360px at 12% 88%,#ff5a3c44,transparent),radial-gradient(420px 260px at 55% 55%,#8b3dff33,transparent),linear-gradient(160deg,#13203c,#05070b 68%)}
+.stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,#ffffff10 42%,transparent 54%),radial-gradient(700px 220px at 50% -60px,#ffffff1c,transparent);z-index:1}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;z-index:0}
+video.fill{object-fit:cover}video.stretch{object-fit:fill}
+video::cue{background:#000b;color:#fff;font-size:19px;font-weight:700}
+.idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;z-index:2;animation:rise .6s cubic-bezier(.2,.9,.25,1) both;padding:20px}
+.idle .big{width:104px;height:104px;margin:0 auto 18px;animation:floaty 3.4s ease-in-out infinite}
+.idle .big svg{width:100%;height:100%;filter:drop-shadow(0 20px 38px #000a)}
+.idle h2{font-size:22px}.idle p{color:#9fb0cf;font-size:13px;margin-top:8px;line-height:1.7}
+.ui{position:absolute;inset:0;z-index:3;transition:opacity .3s ease}
+.ui.hidden{opacity:0;pointer-events:none}
+.topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:13px;padding:15px 20px 36px;background:linear-gradient(#000c,transparent)}
+.iconbtn{background:none;border:0;color:#fff;font-size:19px;padding:6px;border-radius:9px;transition:transform .16s ease,background .16s ease;line-height:1}
+.iconbtn:hover{transform:scale(1.14);background:#ffffff1c}
+.iconbtn:active{transform:scale(.92)}
+.ccbtn{font-size:12px;font-weight:900;border:1.5px solid #fff;border-radius:5px;padding:3px 6px}
+.titlewrap{flex:1;min-width:0}
+.vtitle{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 8px #000}
+.vsub{font-size:11px;color:#c6d2ea;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mode{position:absolute;top:74px;left:20px;display:flex;gap:8px;flex-wrap:wrap}
+.center{position:absolute;left:0;right:0;top:42%;display:flex;justify-content:center;align-items:center;gap:36px}
+.center button{background:none;border:0;color:#fff;font-size:31px;opacity:.94;transition:transform .16s ease;text-shadow:0 3px 12px #000}
+.center button:hover{transform:scale(1.16)}
+.center .play{width:76px;height:76px;border-radius:50%;background:#0009;border:2px solid #ffffffcc;font-size:29px;display:grid;place-items:center;backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 #ffffff55,0 16px 36px #0008}
+.center .play:hover{transform:scale(1.07)}
+.side{position:absolute;top:50%;transform:translateY(-50%);text-align:center;transition:opacity .3s ease}
+.side.left{left:20px}.side.right{right:20px}
+.side .ic{font-size:17px;margin-bottom:8px;text-shadow:0 2px 8px #000}
+.vtrack{width:22px;height:150px;margin:auto;position:relative;cursor:pointer}
+.vtrack:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:6px;transform:translateX(-50%);background:#ffffff33;border-radius:99px}
+.vfill{position:absolute;left:50%;bottom:0;width:6px;transform:translateX(-50%);border-radius:99px;transition:height .08s linear}
+.side.left .vfill{background:#ffb03a}.side.right .vfill{background:#ff5a3c}
+.side .pct{font-size:11px;font-weight:800;margin-top:8px;text-shadow:0 2px 8px #000}
+.seekflash{position:absolute;top:36%;font-size:13px;font-weight:900;background:#000a;padding:9px 15px;border-radius:999px;opacity:0;pointer-events:none;backdrop-filter:blur(8px)}
+.seekflash.left{left:88px}.seekflash.right{right:88px}
+.seekflash.go{animation:flash .65s ease both}
+.bottom{position:absolute;left:0;right:0;bottom:0;padding:64px 22px 16px;background:linear-gradient(transparent,#000e)}
+.seekrow{display:flex;align-items:center;gap:12px;margin-bottom:11px}
+.tchip{font-size:11px;font-weight:800;background:#0009;padding:5px 9px;border-radius:7px;font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
+.seek{flex:1;height:22px;position:relative;cursor:pointer}
+.seek:before{content:"";position:absolute;left:0;right:0;top:50%;height:7px;transform:translateY(-50%);background:#ffffff33;border-radius:99px;transition:height .15s ease}
+.seek:hover:before{height:10px}
+.seekfill{position:absolute;left:0;top:50%;height:7px;transform:translateY(-50%);width:0;background:linear-gradient(90deg,#ff5a3c,#ffb03a);border-radius:99px;pointer-events:none}
+.seekbuf{position:absolute;left:0;top:50%;height:7px;transform:translateY(-50%);width:0;background:#ffffff40;border-radius:99px;pointer-events:none}
+.knob{position:absolute;top:50%;left:0;width:17px;height:17px;background:#fff;border:4px solid #ff5a3c;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 2px 10px #000;pointer-events:none;transition:transform .15s ease}
+.seek:hover .knob{transform:translate(-50%,-50%) scale(1.2)}
+.seektip{position:absolute;bottom:26px;transform:translateX(-50%);background:#111624ee;border:1px solid #33456e;padding:5px 9px;border-radius:8px;font-size:11px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .15s ease;white-space:nowrap}
+.seek:hover .seektip{opacity:1}
+.ctrlrow{display:flex;align-items:center;gap:10px}
+.cbtn{width:41px;height:41px;border-radius:11px;border:1px solid #ffffff22;background:#ffffff10;color:#e8ecf4;font-size:15px;backdrop-filter:blur(10px);box-shadow:inset 0 1px 0 #ffffff2e;transition:transform .16s ease,filter .16s ease,background .16s ease}
+.cbtn:hover{transform:translateY(-1px) scale(1.06);filter:brightness(1.15)}
+.cbtn:active{transform:scale(.93)}
+.cbtn.main{background:linear-gradient(135deg,#ff5a3c,#ff7a3c);border-color:#ff5a3c;font-size:17px;box-shadow:inset 0 1px 0 #ffffff55,0 10px 22px #ff5a3c44}
+.cbtn.wide{width:auto;padding:0 13px;font-size:12px;font-weight:800}
+.volwrap{display:flex;align-items:center;gap:8px}
+.vol{width:92px;height:22px;position:relative;cursor:pointer}
+.vol:before{content:"";position:absolute;left:0;right:0;top:50%;height:5px;transform:translateY(-50%);background:#ffffff33;border-radius:99px}
+.volfill{position:absolute;left:0;top:50%;height:5px;transform:translateY(-50%);background:#fff;border-radius:99px;pointer-events:none}
+.nowlabel{font-size:12px;font-weight:800;color:#dbe4f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.menu{position:absolute;right:22px;bottom:118px;width:272px;max-height:62%;overflow:auto;background:linear-gradient(135deg,#ffffff22,#ffffff08),#111624c9;border:1px solid #ffffff38;backdrop-filter:blur(20px) saturate(170%);border-radius:17px;padding:14px;box-shadow:inset 0 1px 0 #ffffff40,0 22px 55px #000a;z-index:6;animation:pop .32s cubic-bezier(.2,.9,.25,1) both;scrollbar-width:thin}
+.menu h3{font-size:11px;font-weight:900;letter-spacing:.7px;color:#8b96b0;margin:2px 0 9px}
+.menu .item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:12.5px;font-weight:700;color:#dbe4f5;cursor:pointer;transition:background .15s ease,transform .15s ease}
+.menu .item:hover{background:#ffffff14;transform:translateX(3px)}
+.menu .item.sel{background:linear-gradient(135deg,#ff5a3c,#ff7a3c);color:#fff}
+.menu .item.dis{opacity:.45;cursor:default}
+.menu .item.dis:hover{background:none;transform:none}
+.menu .note{font-size:11px;color:#8b96b0;line-height:1.6;padding:7px 10px 2px}
+.menu hr{border:0;height:1px;background:#ffffff22;margin:10px 0}
+.toast{position:absolute;left:50%;bottom:128px;transform:translateX(-50%);background:#111624e8;border:1px solid #ffffff33;padding:9px 16px;border-radius:999px;font-size:12.5px;font-weight:800;z-index:7;opacity:0;pointer-events:none;backdrop-filter:blur(12px);box-shadow:0 14px 34px #0008;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.toast.go{animation:toastin 2.2s ease both}
+.spinner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:4;text-align:center;transition:opacity .25s ease}
+.spinner .ring{width:58px;height:58px;margin:0 auto 12px;border-radius:50%;border:5px solid #ffffff2c;border-top-color:#ff5a3c;animation:spin .8s linear infinite}
+.spinner p{font-size:12.5px;font-weight:800;color:#dbe4f5;text-shadow:0 2px 8px #000}
+.lockbtn{position:absolute;left:20px;bottom:118px;z-index:8;width:48px;height:48px;border-radius:50%;border:1px solid #ffffff44;background:#000a;color:#fff;font-size:20px;backdrop-filter:blur(10px);animation:pop .3s ease both;transition:transform .16s ease}
+.lockbtn:hover{transform:scale(1.1)}
+.errbox{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:6;width:min(480px,92%);background:linear-gradient(135deg,#ffffff1c,#ffffff06),#1a1020e0;border:1px solid #ff8a8a55;border-radius:18px;padding:22px;text-align:center;backdrop-filter:blur(18px);animation:pop .35s ease both;box-shadow:0 24px 55px #000a}
+.errbox h3{font-size:16px;margin-bottom:8px}.errbox p{font-size:12.5px;color:#c6d2ea;line-height:1.7}
+.errbox button{margin-top:15px;background:linear-gradient(135deg,#ff5a3c,#ff7a3c);border:0;color:#fff;font-weight:800;border-radius:10px;padding:10px 20px;transition:transform .16s ease}
+.errbox button:hover{transform:translateY(-1px) scale(1.03)}
+footer{height:34px;flex:none;display:flex;align-items:center;gap:16px;padding:0 18px;border-top:1px solid #ffffff14;background:linear-gradient(135deg,#ffffff0d,#ffffff03),#0d1322cc;backdrop-filter:blur(16px);font-size:11px;color:#71809e;overflow:hidden;white-space:nowrap}
+footer b{color:#aeb9d2}.dot{color:#5ee08a}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes slideL{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.94)}70%{transform:translateY(-2px) scale(1.015)}100%{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flash{0%{opacity:0;transform:scale(.85)}25%{opacity:1;transform:scale(1.06)}100%{opacity:0;transform:scale(1.12)}}
+@keyframes toastin{0%{opacity:0;transform:translate(-50%,10px) scale(.95)}12%{opacity:1;transform:translate(-50%,0) scale(1)}82%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}
+/* Lite mode for old PC: no blur, minimal animation */
+body.lite header,body.lite aside,body.lite footer,body.lite .file,body.lite .badge,body.lite .menu,body.lite .cbtn,body.lite .center .play,body.lite .errbox,body.lite .toast{backdrop-filter:none!important}
+body.lite .file,body.lite header,body.lite aside,body.lite .idle{animation-duration:.01s!important}
+body.lite .logo,body.lite .idle .big{animation:none!important}
+body.lite .stage:after{display:none}
+@media (max-width:900px){aside{width:262px}body.theatre aside{margin-left:-262px}.nowlabel{display:none}}
+</style></head><body>
+<header>
+<div class="logo" title="Chrome Dark Ring logo"><!-- LOGO SVG (single source: logo.svg) --><svg viewBox="0 0 512 512"><rect x="36" y="36" width="440" height="440" rx="118" fill="#0d1424" stroke="#ffffff" stroke-opacity=".28" stroke-width="3"/><path d="M256 96 A160 160 0 0 1 395 336" fill="none" stroke="#ea4335" stroke-width="34" stroke-linecap="round"/><path d="M395 336 A160 160 0 0 1 117 336" fill="none" stroke="#fbbc05" stroke-width="34" stroke-linecap="round"/><path d="M117 336 A160 160 0 0 1 256 96" fill="none" stroke="#34a853" stroke-width="34" stroke-linecap="round"/><circle cx="256" cy="256" r="88" fill="#4285f4"/><path d="M232 212 L304 256 L232 300 Z" fill="#fff"/></svg></div>
+<div><h1>Chrome <span>Any-Codec</span> Player</h1><div class="sub">PowerShell server • Windows 10 • HP Pavilion g4 friendly</div></div>
+<div class="pill">
+<span class="badge" id="serverBadge">● Server</span>
+<span class="badge blue" id="ffmpegBadge">FFmpeg…</span>
+<span class="badge glass">✦ Liquid Finish</span>
+<button class="badge glass" id="liteBtn" title="Lite mode: blur/animation কমিয়ে পুরনো PC-তে smooth">Lite</button>
+</div></header>
+<main>
+<aside id="sidebar">
+<div class="path"><input id="pathInput" spellcheck="false" placeholder="Folder path, e.g. D:\Movies"><button id="openPathBtn">Open</button></div>
+<div class="search"><input id="searchInput" placeholder="🔎 Search in this folder…"></div>
+<div class="quick" id="quickRow"></div>
+<div class="list" id="list"><div class="empty">Loading…</div></div>
+</aside>
+<section>
+<div class="stage" id="stage">
+<video id="video" playsinline></video>
+<div class="idle" id="idle"><div>
+<div class="big"><svg viewBox="0 0 512 512"><rect x="36" y="36" width="440" height="440" rx="118" fill="#0d1424" stroke="#ffffff" stroke-opacity=".28" stroke-width="3"/><path d="M256 96 A160 160 0 0 1 395 336" fill="none" stroke="#ea4335" stroke-width="34" stroke-linecap="round"/><path d="M395 336 A160 160 0 0 1 117 336" fill="none" stroke="#fbbc05" stroke-width="34" stroke-linecap="round"/><path d="M117 336 A160 160 0 0 1 256 96" fill="none" stroke="#34a853" stroke-width="34" stroke-linecap="round"/><circle cx="256" cy="256" r="88" fill="#4285f4"/><path d="M232 212 L304 256 L232 300 Z" fill="#fff"/></svg></div>
+<h2>যেকোনো codec-এর ভিডিও Chrome-এ চালাও</h2>
+<p>বামদিক থেকে ফোল্ডার খুলে ভিডিওতে click করো।<br>HEVC • AV1 • XVID • MKV • AVI • E-AC3 — সব চলবে, custom player-এ।</p>
+</div></div>
+<div class="spinner" id="spinner" style="opacity:0;pointer-events:none"><div class="ring"></div><p id="spinnerText">Loading…</p></div>
+<div class="ui hidden" id="ui">
+<div class="topbar">
+<button class="iconbtn" id="backBtn" title="Back / show folders">‹</button>
+<div class="titlewrap"><div class="vtitle" id="vTitle">—</div><div class="vsub" id="vSub">—</div></div>
+<button class="iconbtn" id="audioBtn" title="Audio track">🎧</button>
+<button class="iconbtn ccbtn" id="ccBtn" title="Subtitle">CC</button>
+<button class="iconbtn" id="lockBtn" title="Lock controls">🔒</button>
+<button class="iconbtn" id="menuBtn" title="Menu">⋮</button>
+</div>
+<div class="mode" id="modeBadges"></div>
+<div class="side left" id="brightSide"><div class="ic">☀</div><div class="vtrack" id="brightTrack"><div class="vfill" id="brightFill" style="height:62%"></div></div><div class="pct" id="brightPct">62%</div></div>
+<div class="side right" id="volSide"><div class="ic" id="volIcon">🔊</div><div class="vtrack" id="volTrack"><div class="vfill" id="volFill" style="height:72%"></div></div><div class="pct" id="volPct">72%</div></div>
+<div class="center">
+<button id="prevBtn" title="Previous (P)">⏮</button>
+<button class="play" id="centerPlay" title="Play/Pause (Space)">▶</button>
+<button id="nextBtn" title="Next (N)">⏭</button>
+</div>
+<div class="seekflash left" id="flashL">↺ −10s</div>
+<div class="seekflash right" id="flashR">+10s ↻</div>
+<div class="bottom">
+<div class="seekrow">
+<span class="tchip" id="curTime">0:00</span>
+<div class="seek" id="seek"><div class="seekbuf" id="seekBuf"></div><div class="seekfill" id="seekFill"></div><div class="knob" id="seekKnob"></div><div class="seektip" id="seekTip">0:00</div></div>
+<span class="tchip" id="durTime">0:00</span>
+</div>
+<div class="ctrlrow">
+<button class="cbtn main" id="playBtn" title="Play/Pause">▶</button>
+<button class="cbtn" id="back10" title="-10s">↺10</button>
+<button class="cbtn" id="fwd10" title="+10s">10↻</button>
+<div class="volwrap"><button class="cbtn" id="muteBtn" title="Mute (M)">🔊</button><div class="vol" id="volBar"><div class="volfill" id="volBarFill" style="width:72%"></div></div></div>
+<span class="nowlabel" id="nowLabel">Custom Player • no native controls</span>
+<div class="sp"></div>
+<button class="cbtn wide" id="speedBtn" title="Speed">1×</button>
+<button class="cbtn wide" id="qualityBtn" title="Quality">Auto 720p</button>
+<button class="cbtn" id="ccBtn2" title="Subtitle">CC</button>
+<button class="cbtn" id="settingsBtn" title="Settings">⚙</button>
+<button class="cbtn" id="pipBtn" title="Picture in Picture">▣</button>
+<button class="cbtn" id="fsBtn" title="Fullscreen (F)">⛶</button>
+</div></div>
+</div>
+<div class="menu" id="menu" style="display:none"></div>
+<div class="toast" id="toast"></div>
+<button class="lockbtn" id="unlockBtn" style="display:none" title="Unlock">🔓</button>
+<div class="errbox" id="errBox" style="display:none"><h3>⚠ চালানো গেল না</h3><p id="errText"></p><button id="errRetry">আবার চেষ্টা করো</button></div>
+</div>
+</section></main>
+<footer>
+<span><span class="dot">●</span> <b>Direct</b> = no conversion, instant</span>
+<span><span class="dot">●</span> <b>Remux</b> = container only, no quality loss</span>
+<span><span class="dot">●</span> <b>Transcode</b> = any codec → H.264/AAC</span>
+<span style="margin-left:auto">Space play • ←/→ seek • F fullscreen • Start.bat double-click → Chrome opens</span>
+</footer>
+<script>
+'use strict';
+var qs=new URLSearchParams(location.search);
+var TOKEN=qs.get('token')||'';
+var $=function(id){return document.getElementById(id)};
+var video=$('video'),stage=$('stage'),ui=$('ui'),menu=$('menu');
+var S={info:null,folder:'',parent:'',folders:[],files:[],gen:0,idx:-1,path:'',probe:null,mode:'',offset:0,duration:0,
+audio:0,quality:localStorage.getItem('acp_quality')||'auto',speed:1,locked:false,subSel:'off',subKind:'',aspect:'fit',
+loop:localStorage.getItem('acp_loop')==='1',autoNext:localStorage.getItem('acp_autonext')!=='0',seeking:false,hideTimer:null,lastSave:0,started:false};
+function api(p,params){var u='/api/'+p+'?token='+encodeURIComponent(TOKEN);if(params){for(var k in params){u+='&'+k+'='+encodeURIComponent(params[k])}}return u}
+function fmt(t){if(!isFinite(t)||t<0)t=0;t=Math.floor(t);var h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;var mm=(h>0&&m<10?'0':'')+m,ss=(s<10?'0':'')+s;return (h>0?h+':':'')+mm+':'+ss}
+function fmtSize(b){if(b>=1073741824)return (b/1073741824).toFixed(2)+' GB';if(b>=1048576)return Math.round(b/1048576)+' MB';return Math.max(1,Math.round(b/1024))+' KB'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.remove('go');void t.offsetWidth;t.classList.add('go')}
+function spinner(on,text){$('spinner').style.opacity=on?'1':'0';if(text)$('spinnerText').textContent=text}
+function showError(msg){$('errText').textContent=msg;$('errBox').style.display='block';spinner(false)}
+function hideError(){$('errBox').style.display='none'}
+/* ---------- Lite ---------- */
+function setLite(on){document.body.classList.toggle('lite',on);$('liteBtn').classList.toggle('on',on);localStorage.setItem('acp_lite',on?'1':'0')}
+setLite(localStorage.getItem('acp_lite')==='1');
+$('liteBtn').onclick=function(){var on=!document.body.classList.contains('lite');setLite(on);toast(on?'Lite mode ON — blur/animation কম, video smooth':'Lite mode OFF — full Liquid Finish')};
+/* ---------- Folder browse ---------- */
+function quickButtons(){var row=$('quickRow');row.innerHTML='';
+ (S.info.quick||[]).forEach(function(q){var b=document.createElement('button');b.textContent=q.name;b.dataset.path=q.path;b.onclick=function(){loadFolder(q.path)};row.appendChild(b)});
+ (S.info.drives||[]).forEach(function(d){var b=document.createElement('button');b.textContent=d.name;b.dataset.path=d.path;b.onclick=function(){loadFolder(d.path)};row.appendChild(b)});}
+function markQuick(){var btns=$('quickRow').children;for(var i=0;i<btns.length;i++){btns[i].classList.toggle('on',btns[i].dataset.path===S.folder)}}
+function loadFolder(path){S.gen++;var gen=S.gen;
+ fetch(api('list',{path:path||''})).then(function(r){return r.json()}).then(function(d){
+  if(gen!==S.gen)return;
+  if(d.error){toast('⚠ '+d.error);return}
+  S.folder=d.path;S.parent=d.parent||'';S.folders=d.folders||[];S.files=d.files||[];
+  $('pathInput').value=d.path;markQuick();renderList();lazyProbe(gen);
+ }).catch(function(e){toast('⚠ Server error: '+e.message)});}
+function thumbClass(name){var h=0;for(var i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%6;return 't'+h}
+function badgeFor(f){if(f._probe){var p=f._probe;var vc=(p.video?p.video.codec:'?').toUpperCase();var cls=p.mode==='direct'?'ok':(vc==='HEVC'?'hevc':(vc==='AV1'?'av1':'warn'));
+  var ac=p.audio&&p.audio.length?p.audio[0].codec.toUpperCase():'';
+  return '<span class="tag '+cls+'">'+esc(vc)+(p.mode==='direct'?' DIRECT':'')+'</span>'+(ac?'<span class="tag '+(ac==='AAC'?'ok':'warn')+'">'+esc(ac)+'</span>':'')+'<span class="tag">'+esc(f.ext.toUpperCase())+'</span>'}
+ return '<span class="tag">'+esc(f.ext.toUpperCase())+'</span>'}
+function renderList(){var q=($('searchInput').value||'').toLowerCase();var html='';var delay=0;
+ if(S.parent){html+='<div class="file folder" data-folder="'+esc(S.parent)+'" style="animation-delay:0s"><div class="thumb">📁</div><div><div class="fname">.. উপরের ফোল্ডার</div><div class="meta">'+esc(S.parent)+'</div></div></div>'}
+ S.folders.forEach(function(f){if(q&&f.name.toLowerCase().indexOf(q)<0)return;delay+=0.04;
+  html+='<div class="file folder" data-folder="'+esc(f.path)+'" style="animation-delay:'+Math.min(delay,0.5)+'s"><div class="thumb">📁</div><div><div class="fname">'+esc(f.name)+'</div><div class="meta">Folder</div></div></div>'});
+ S.files.forEach(function(f,i){if(q&&f.name.toLowerCase().indexOf(q)<0)return;delay+=0.04;
+  var dur=f._probe&&f._probe.duration?' • '+fmt(f._probe.duration):'';
+  html+='<div class="file'+(f.path===S.path?' active':'')+'" data-idx="'+i+'" style="animation-delay:'+Math.min(delay,0.5)+'s"><div class="thumb '+thumbClass(f.name)+'">▶</div><div style="min-width:0"><div class="fname">'+esc(f.name)+'</div><div class="meta">'+fmtSize(f.size)+dur+'</div><div class="tags">'+badgeFor(f)+'</div></div></div>'});
+ if(!S.folders.length&&!S.files.length)html='<div class="empty">এই ফোল্ডারে কোনো ভিডিও নেই।<br>উপরে অন্য ফোল্ডারের path দাও, বা Videos / Downloads বাটনে click করো।</div>';
+ else if(q&&html.indexOf('data-idx')<0&&html.indexOf('data-folder')<0)html='<div class="empty">“'+esc(q)+'” নামে কিছু পাওয়া গেল না।</div>';
+ $('list').innerHTML=html;
+ var nodes=$('list').children;
+ for(var i=0;i<nodes.length;i++){(function(el){el.onclick=function(){
+   if(el.dataset.folder!==undefined&&el.dataset.folder!==null&&el.classList.contains('folder'))loadFolder(el.dataset.folder);
+   else if(el.dataset.idx!==undefined)openFile(parseInt(el.dataset.idx,10));
+ }})(nodes[i])}}
+function lazyProbe(gen){var queue=S.files.slice(0,40);var i=0;
+ function next(){if(gen!==S.gen||i>=queue.length)return;var f=queue[i++];
+  if(f._probe){next();return}
+  fetch(api('probe',{path:f.path})).then(function(r){return r.json()}).then(function(p){
+   if(gen!==S.gen)return;if(!p.error){f._probe=p;renderList()}setTimeout(next,60);
+  }).catch(function(){setTimeout(next,200)})}
+ setTimeout(next,350)}
+$('openPathBtn').onclick=function(){loadFolder($('pathInput').value.trim())};
+$('pathInput').addEventListener('keydown',function(e){if(e.key==='Enter')loadFolder(this.value.trim())});
+$('searchInput').addEventListener('input',renderList);
+/* ---------- Playback ---------- */
+function effMode(){if(!S.probe)return '';if(S.quality==='480')return 'transcode';
+ if(S.probe.mode==='direct'&&S.audio>0)return 'remux';return S.probe.mode}
+function streamUrl(t){return api('stream',{path:S.path,t:Math.max(0,t||0).toFixed(2),audio:S.audio,quality:S.quality})}
+function curPos(){return S.offset+(video.currentTime||0)}
+function openFile(idx){var f=S.files[idx];if(!f)return;S.idx=idx;openPath(f.path)}
+function openPath(path){hideError();closeMenu();S.path=path;S.audio=0;S.subSel='off';S.offset=0;S.started=false;
+ $('idle').style.display='none';ui.classList.remove('hidden');spinner(true,'Codec check হচ্ছে…');
+ var name=path.split(/[\\/]/).pop();$('vTitle').textContent=name;$('nowLabel').textContent=name;
+ renderList();
+ fetch(api('probe',{path:path})).then(function(r){return r.json()}).then(function(p){
+  if(p.error){showError(p.error);return}
+  S.probe=p;S.duration=p.duration||0;
+  var f=S.files[S.idx];if(f&&f.path===path){f._probe=p;renderList()}
+  updateInfoBadges();
+  if(p.mode==='unsupported'){showError('FFmpeg পাওয়া যায়নি, আর এই ফাইলের codec Chrome সরাসরি চালাতে পারে না ('+(p.video?p.video.codec:'?')+'). Internet চালু করে Start.bat আবার চালাও — FFmpeg নিজে download হয়ে যাবে।');return}
+  var resume=0;try{var r=JSON.parse(localStorage.getItem('acp_resume_'+path)||'null');
+   if(r&&r.t>10&&S.duration&&r.t<S.duration-15)resume=r.t}catch(e){}
+  startStream(resume,true);
+  if(resume>0)toast('▶ Resume '+fmt(resume)+' থেকে');
+ }).catch(function(e){showError('Server-এর সাথে যোগাযোগ হয়নি: '+e.message)})}
+function updateInfoBadges(){var p=S.probe;if(!p)return;
+ var vc=p.video?p.video.codec.toUpperCase():'?';var res=p.video&&p.video.height?p.video.width+'×'+p.video.height:'';
+ var ac=p.audio&&p.audio[S.audio]?p.audio[S.audio].codec.toUpperCase():'no audio';
+ var mode=effMode();
+ var modeText=mode==='direct'?'⚡ Direct — no conversion':(mode==='remux'?'⚡ Remux — quality loss নেই':'⚡ Transcode '+(S.quality==='480'?'480p':(S.quality==='original'?'Original':'720p'))+' → H.264');
+ $('vSub').textContent=vc+(res?' '+res:'')+' + '+ac+' • MX/VLC style • Liquid Finish custom player';
+ $('modeBadges').innerHTML='<span class="badge">'+esc(modeText)+'</span>'+(S.offset>1?'<span class="badge blue">Resume '+fmt(S.offset)+'</span>':'');
+ $('qualityBtn').textContent=S.quality==='480'?'480p Fast':(S.quality==='original'?'Original':'Auto 720p');}
+function startStream(t,autoplay){var mode=effMode();spinner(true,mode==='transcode'?'Convert করে চালু হচ্ছে…':(mode==='remux'?'Remux হচ্ছে…':'Loading…'));
+ if(mode==='direct'){S.offset=0;video.src=streamUrl(0);
+  video.onloadedmetadata=function(){if(t>0)try{video.currentTime=t}catch(e){}video.onloadedmetadata=null};
+ }else{S.offset=t||0;video.src=streamUrl(S.offset)}
+ video.playbackRate=S.speed;
+ loadSubtitle();
+ if(autoplay!==false){var pr=video.play();if(pr&&pr.catch)pr.catch(function(){})}
+ updateInfoBadges();pokeUI();}
+function seekTo(sec){if(!S.probe)return;sec=Math.max(0,Math.min(sec,S.duration?S.duration-0.5:sec));
+ if(effMode()==='direct'){video.currentTime=sec;toast('⏩ '+fmt(sec))}
+ else{var wasPaused=video.paused;startStream(sec,!wasPaused);toast('⏩ '+fmt(sec))}
+ updateProgress()}
+function seekBy(d){seekTo(curPos()+d);flash(d<0?'flashL':'flashR')}
+function flash(id){var el=$(id);el.classList.remove('go');void el.offsetWidth;el.classList.add('go')}
+function togglePlay(){if(!S.probe)return;if(video.paused){video.play()}else{video.pause();saveResume()}}
+function saveResume(){if(!S.path||!S.duration)return;var t=curPos();
+ if(t>5&&t<S.duration-10)localStorage.setItem('acp_resume_'+S.path,JSON.stringify({t:t,ts:Date.now()}));
+ else if(t>=S.duration-10)localStorage.removeItem('acp_resume_'+S.path)}
+function nextPrev(d){if(!S.files.length)return;var n=S.idx+d;
+ if(n<0){toast('প্রথম ভিডিও');return}if(n>=S.files.length){toast('শেষ ভিডিও');return}openFile(n)}
+video.addEventListener('playing',function(){spinner(false);S.started=true;syncPlayIcons();pokeUI()});
+video.addEventListener('waiting',function(){if(S.probe)spinner(true,effMode()==='transcode'?'Buffer হচ্ছে… (convert চলছে)':'Buffer হচ্ছে…')});
+video.addEventListener('canplay',function(){spinner(false)});
+video.addEventListener('pause',syncPlayIcons);
+video.addEventListener('play',syncPlayIcons);
+video.addEventListener('timeupdate',function(){updateProgress();
+ var now=Date.now();if(now-S.lastSave>5000){S.lastSave=now;saveResume()}});
+video.addEventListener('ended',function(){saveResume();
+ if(S.loop){seekTo(0);video.play();return}
+ if(S.autoNext&&S.idx<S.files.length-1){toast('⏭ পরের ভিডিও');nextPrev(1)}
+ else{syncPlayIcons();pokeUI(true)}});
+video.addEventListener('error',function(){if(!S.path)return;spinner(false);
+ if(S.started||video.currentTime>0){showError('Stream মাঝপথে বন্ধ হয়ে গেছে। আবার চেষ্টা করো — না হলে Quality 480p Fast দিয়ে দেখো।')}
+ else showError('ভিডিও চালু হয়নি। FFmpeg ঠিক আছে কিনা দেখো, বা Quality বদলে আবার চেষ্টা করো।')});
+function syncPlayIcons(){var ic=video.paused?'▶':'⏸';$('playBtn').textContent=ic;$('centerPlay').textContent=ic}
+function updateProgress(){if(S.seeking)return;var cur=curPos();var dur=S.duration||video.duration||0;
+ $('curTime').textContent=fmt(cur);$('durTime').textContent=fmt(dur);
+ var pct=dur?Math.min(100,cur/dur*100):0;
+ $('seekFill').style.width=pct+'%';$('seekKnob').style.left=pct+'%';
+ try{if(video.buffered.length){var b=S.offset+video.buffered.end(video.buffered.length-1);
+  $('seekBuf').style.width=(dur?Math.min(100,b/dur*100):0)+'%'}}catch(e){}}
+/* seek bar drag */
+(function(){var seek=$('seek');var dragging=false;
+ function posToTime(e){var r=seek.getBoundingClientRect();var x=(e.clientX-r.left)/r.width;x=Math.max(0,Math.min(1,x));return x*(S.duration||0)}
+ seek.addEventListener('pointerdown',function(e){if(!S.probe||S.locked)return;dragging=true;S.seeking=true;seek.setPointerCapture(e.pointerId);preview(e)});
+ seek.addEventListener('pointermove',function(e){var t=posToTime(e);var r=seek.getBoundingClientRect();
+   $('seekTip').textContent=fmt(t);$('seekTip').style.left=((e.clientX-r.left))+'px';
+   if(dragging)preview(e)});
+ seek.addEventListener('pointerup',function(e){if(!dragging)return;dragging=false;S.seeking=false;seekTo(posToTime(e))});
+ function preview(e){var t=posToTime(e);var dur=S.duration||1;var pct=t/dur*100;
+  $('seekFill').style.width=pct+'%';$('seekKnob').style.left=pct+'%';$('curTime').textContent=fmt(t)}})();
+/* ---------- Subtitles ---------- */
+function loadSubtitle(){var old=video.querySelectorAll('track');for(var i=0;i<old.length;i++)old[i].remove();
+ if(S.subSel==='off')return;
+ var tr=document.createElement('track');tr.kind='subtitles';tr.label='Subtitle';tr.srclang='en';tr.default=true;
+ var params={path:S.path,t:S.offset.toFixed(2)};
+ if(S.subKind==='ext')params.file=S.subSel;else params.track=S.subSel;
+ tr.src=api('subtitle',params);video.appendChild(tr);
+ tr.addEventListener('load',function(){try{video.textTracks[0].mode='showing'}catch(e){}});
+ setTimeout(function(){try{if(video.textTracks.length)video.textTracks[0].mode='showing'}catch(e){}},400);}
+/* ---------- Menus ---------- */
+function closeMenu(){menu.style.display='none'}
+function openMenu(html){menu.innerHTML=html;menu.style.display='block';
+ var items=menu.querySelectorAll('.item[data-act]');
+ for(var i=0;i<items.length;i++){(function(el){el.onclick=function(){menuAction(el.dataset.act,el.dataset.val)}})(items[i])}}
+function langName(l){if(!l)return '';var m={hin:'Hindi',eng:'English',ben:'বাংলা',tam:'Tamil',tel:'Telugu',urd:'Urdu',jpn:'Japanese',kor:'Korean',ara:'Arabic',spa:'Spanish',fra:'French',deu:'German',rus:'Russian',zho:'Chinese',chi:'Chinese'};return m[l.toLowerCase()]||l}
+function audioMenu(){var p=S.probe;if(!p){toast('আগে একটা ভিডিও চালাও');return}
+ var html='<h3>🎧 AUDIO TRACK</h3>';
+ if(!p.audio||!p.audio.length)html+='<div class="note">এই ফাইলে audio track নেই।</div>';
+ (p.audio||[]).forEach(function(a,i){var label=(a.title||langName(a.lang)||('Track '+(i+1)))+' • '+a.codec.toUpperCase()+(a.channels?' '+a.channels+'ch':'');
+  html+='<div class="item'+(i===S.audio?' sel':'')+'" data-act="audio" data-val="'+i+'"><span>'+esc(label)+'</span><span>'+(i===S.audio?'✓':'')+'</span></div>'});
+ html+='<div class="note">Track বদলালে একই জায়গা থেকে আবার চালু হবে।</div>';
+ openMenu(html)}
+function subMenu(){var p=S.probe;if(!p){toast('আগে একটা ভিডিও চালাও');return}
+ var html='<h3>CC SUBTITLE</h3>';
+ html+='<div class="item'+(S.subSel==='off'?' sel':'')+'" data-act="suboff"><span>Off</span><span>'+(S.subSel==='off'?'✓':'')+'</span></div>';
+ (p.subtitles||[]).forEach(function(s){var sel=S.subKind==='emb'&&String(S.subSel)===String(s.index);
+  var label=(s.title||langName(s.lang)||'Subtitle')+' • '+s.codec.toUpperCase();
+  if(s.image)html+='<div class="item dis"><span>'+esc(label)+'</span><span>image — চলবে না</span></div>';
+  else html+='<div class="item'+(sel?' sel':'')+'" data-act="subemb" data-val="'+s.index+'"><span>'+esc(label)+'</span><span>'+(sel?'✓':'')+'</span></div>'});
+ (p.externalSubs||[]).forEach(function(s){var sel=S.subKind==='ext'&&S.subSel===s.path;
+  html+='<div class="item'+(sel?' sel':'')+'" data-act="subext" data-val="'+esc(s.path)+'"><span>'+esc(s.name)+'</span><span>'+(sel?'✓':'')+'</span></div>'});
+ if(!(p.subtitles||[]).length&&!(p.externalSubs||[]).length)html+='<div class="note">এই ফাইলে subtitle নেই। ভিডিওর পাশে একই নামের .srt ফাইল রাখলে এখানে আসবে।</div>';
+ html+='<div class="note">PGS/VobSub image subtitle Chrome-এ দেখানো যায় না — সেগুলো honestly unsupported লেখা থাকবে।</div>';
+ openMenu(html)}
+function speedMenu(){var speeds=[0.5,0.75,1,1.25,1.5,1.75,2];var html='<h3>⏩ SPEED</h3>';
+ speeds.forEach(function(s){html+='<div class="item'+(S.speed===s?' sel':'')+'" data-act="speed" data-val="'+s+'"><span>'+s+'×</span><span>'+(S.speed===s?'✓':'')+'</span></div>'});
+ openMenu(html)}
+function qualityMenu(){var opts=[['auto','Auto 720p — সেরা balance (g4)'],['480','480p Fast — সবচেয়ে হালকা'],['original','Original — downscale ছাড়া']];
+ var html='<h3>🎞 QUALITY</h3>';
+ opts.forEach(function(o){html+='<div class="item'+(S.quality===o[0]?' sel':'')+'" data-act="quality" data-val="'+o[0]+'"><span>'+o[1]+'</span><span>'+(S.quality===o[0]?'✓':'')+'</span></div>'});
+ html+='<div class="note">H.264 ফাইল Direct/Remux-এ original quality-তেই চলবে। Transcode দরকার হলে Auto 720p g4-এর জন্য হালকা।</div>';
+ openMenu(html)}
+function settingsMenu(){var html='<h3>⚙ SETTINGS</h3>';
+ html+='<div class="item" data-act="aspect"><span>Aspect: '+S.aspect+'</span><span>⇄</span></div>';
+ html+='<div class="item" data-act="loop"><span>Loop</span><span>'+(S.loop?'✓ ON':'OFF')+'</span></div>';
+ html+='<div class="item" data-act="autonext"><span>Auto next video</span><span>'+(S.autoNext?'✓ ON':'OFF')+'</span></div>';
+ html+='<div class="item" data-act="lite"><span>Lite mode (old PC)</span><span>'+(document.body.classList.contains('lite')?'✓ ON':'OFF')+'</span></div>';
+ html+='<div class="item" data-act="theatre"><span>Folder list লুকাও/দেখাও</span><span>⇄</span></div>';
+ html+='<hr><div class="note">Shortcuts: Space play • ←/→ ±10s • ↑/↓ volume • F fullscreen • M mute • N/P next/prev • [ ] speed</div>';
+ openMenu(html)}
+function mainMenu(){var html='<h3>⋮ MENU</h3>';
+ html+='<div class="item" data-act="open-audio"><span>🎧 Audio track</span><span>›</span></div>';
+ html+='<div class="item" data-act="open-sub"><span>CC Subtitle</span><span>›</span></div>';
+ html+='<div class="item" data-act="open-speed"><span>⏩ Speed '+S.speed+'×</span><span>›</span></div>';
+ html+='<div class="item" data-act="open-quality"><span>🎞 Quality</span><span>›</span></div>';
+ html+='<div class="item" data-act="open-settings"><span>⚙ Settings</span><span>›</span></div>';
+ html+='<div class="item" data-act="restart"><span>↺ শুরু থেকে চালাও</span><span></span></div>';
+ openMenu(html)}
+function menuAction(act,val){
+ if(act==='audio'){S.audio=parseInt(val,10);closeMenu();var t=curPos();startStream(t,!video.paused);toast('🎧 Audio track '+(S.audio+1))}
+ else if(act==='suboff'){S.subSel='off';loadSubtitle();closeMenu();toast('CC Off')}
+ else if(act==='subemb'){S.subKind='emb';S.subSel=val;loadSubtitle();closeMenu();toast('CC চালু')}
+ else if(act==='subext'){S.subKind='ext';S.subSel=val;loadSubtitle();closeMenu();toast('CC চালু')}
+ else if(act==='speed'){S.speed=parseFloat(val);video.playbackRate=S.speed;$('speedBtn').textContent=S.speed+'×';closeMenu();toast('⏩ '+S.speed+'×')}
+ else if(act==='quality'){S.quality=val;localStorage.setItem('acp_quality',val);closeMenu();updateInfoBadges();
+   if(S.probe){var t=curPos();startStream(t,!video.paused)}toast('🎞 Quality: '+$('qualityBtn').textContent)}
+ else if(act==='aspect'){S.aspect=S.aspect==='fit'?'fill':(S.aspect==='fill'?'stretch':'fit');
+   video.className=S.aspect==='fit'?'':S.aspect;settingsMenu();toast('Aspect: '+S.aspect)}
+ else if(act==='loop'){S.loop=!S.loop;localStorage.setItem('acp_loop',S.loop?'1':'0');settingsMenu()}
+ else if(act==='autonext'){S.autoNext=!S.autoNext;localStorage.setItem('acp_autonext',S.autoNext?'1':'0');settingsMenu()}
+ else if(act==='lite'){setLite(!document.body.classList.contains('lite'));settingsMenu()}
+ else if(act==='theatre'){document.body.classList.toggle('theatre');closeMenu()}
+ else if(act==='restart'){closeMenu();seekTo(0)}
+ else if(act==='open-audio')audioMenu();
+ else if(act==='open-sub')subMenu();
+ else if(act==='open-speed')speedMenu();
+ else if(act==='open-quality')qualityMenu();
+ else if(act==='open-settings')settingsMenu();}
+function toggleMenu(fn){if(menu.style.display!=='none'&&menu.dataset.kind===fn.name){closeMenu();menu.dataset.kind='';return}
+ menu.dataset.kind=fn.name;fn()}
+/* ---------- Controls wiring ---------- */
+$('playBtn').onclick=togglePlay;$('centerPlay').onclick=togglePlay;
+$('prevBtn').onclick=function(){nextPrev(-1)};$('nextBtn').onclick=function(){nextPrev(1)};
+$('back10').onclick=function(){seekBy(-10)};$('fwd10').onclick=function(){seekBy(10)};
+$('audioBtn').onclick=function(){toggleMenu(audioMenu)};
+$('ccBtn').onclick=function(){toggleMenu(subMenu)};$('ccBtn2').onclick=function(){toggleMenu(subMenu)};
+$('menuBtn').onclick=function(){toggleMenu(mainMenu)};
+$('speedBtn').onclick=function(){toggleMenu(speedMenu)};
+$('qualityBtn').onclick=function(){toggleMenu(qualityMenu)};
+$('settingsBtn').onclick=function(){toggleMenu(settingsMenu)};
+$('backBtn').onclick=function(){document.body.classList.toggle('theatre')};
+$('errRetry').onclick=function(){hideError();if(S.path)openPath(S.path)};
+$('fsBtn').onclick=toggleFullscreen;
+function toggleFullscreen(){if(document.fullscreenElement)document.exitFullscreen();
+ else if(stage.requestFullscreen)stage.requestFullscreen()}
+$('pipBtn').onclick=function(){if(document.pictureInPictureElement)document.exitPictureInPicture();
+ else if(video.requestPictureInPicture)video.requestPictureInPicture().catch(function(){toast('PiP এই ভিডিওতে হচ্ছে না')});
+ else toast('PiP support নেই')};
+$('lockBtn').onclick=function(){S.locked=true;ui.classList.add('hidden');$('unlockBtn').style.display='block';closeMenu();toast('🔒 Locked')};
+$('unlockBtn').onclick=function(){S.locked=false;$('unlockBtn').style.display='none';pokeUI(true);toast('🔓 Unlocked')};
+/* volume + brightness */
+function setVolume(v){v=Math.max(0,Math.min(1,v));video.volume=v;video.muted=v===0;
+ $('volFill').style.height=(v*100)+'%';$('volBarFill').style.width=(v*100)+'%';
+ $('volPct').textContent=Math.round(v*100)+'%';
+ var ic=v===0?'🔇':(v<0.5?'🔉':'🔊');$('volIcon').textContent=ic;$('muteBtn').textContent=ic;
+ localStorage.setItem('acp_vol',v)}
+function setBrightness(pct){pct=Math.max(20,Math.min(160,pct));
+ video.style.filter='brightness('+(pct/100)+')';
+ $('brightFill').style.height=((pct-20)/140*100)+'%';$('brightPct').textContent=Math.round(pct)+'%'}
+var brightPct=100;
+function vDrag(el,cb){var down=false;
+ function handle(e){var r=el.getBoundingClientRect();var y=1-(e.clientY-r.top)/r.height;cb(Math.max(0,Math.min(1,y)))}
+ el.addEventListener('pointerdown',function(e){down=true;el.setPointerCapture(e.pointerId);handle(e);e.stopPropagation()});
+ el.addEventListener('pointermove',function(e){if(down)handle(e)});
+ el.addEventListener('pointerup',function(){down=false});}
+vDrag($('volTrack'),function(y){setVolume(y);toast('🔊 '+Math.round(y*100)+'%')});
+vDrag($('brightTrack'),function(y){brightPct=20+y*140;setBrightness(brightPct);toast('☀ '+Math.round(brightPct)+'%')});
+(function(){var bar=$('volBar');var down=false;
+ function handle(e){var r=bar.getBoundingClientRect();setVolume((e.clientX-r.left)/r.width)}
+ bar.addEventListener('pointerdown',function(e){down=true;bar.setPointerCapture(e.pointerId);handle(e)});
+ bar.addEventListener('pointermove',function(e){if(down)handle(e)});
+ bar.addEventListener('pointerup',function(){down=false});})();
+$('muteBtn').onclick=function(){if(video.muted||video.volume===0)setVolume(0.72);else{video.muted=true;$('muteBtn').textContent='🔇';$('volIcon').textContent='🔇'}};
+setVolume(parseFloat(localStorage.getItem('acp_vol')||'0.72'));
+setBrightness(100);brightPct=100;$('brightFill').style.height='57%';$('brightPct').textContent='100%';
+/* stage click / double-click */
+var clickTimer=null;
+stage.addEventListener('click',function(e){if(S.locked)return;
+ if(e.target.closest('button')||e.target.closest('.menu')||e.target.closest('.seek')||e.target.closest('.vtrack')||e.target.closest('.vol')||e.target.closest('.errbox'))return;
+ closeMenu();menu.dataset.kind='';
+ if(!S.probe)return;
+ if(clickTimer){clearTimeout(clickTimer);clickTimer=null;
+  var r=stage.getBoundingClientRect();var x=(e.clientX-r.left)/r.width;
+  if(x<0.35)seekBy(-10);else if(x>0.65)seekBy(10);else toggleFullscreen();
+ }else{clickTimer=setTimeout(function(){clickTimer=null;togglePlay()},260)}});
+stage.addEventListener('mousemove',function(){pokeUI()});
+stage.addEventListener('wheel',function(e){if(!S.probe||S.locked)return;e.preventDefault();
+ setVolume(video.volume+(e.deltaY<0?0.05:-0.05));toast('🔊 '+Math.round(video.volume*100)+'%');pokeUI()},{passive:false});
+function pokeUI(force){if(S.locked)return;ui.classList.remove('hidden');stage.style.cursor='';
+ clearTimeout(S.hideTimer);
+ S.hideTimer=setTimeout(function(){if(!video.paused&&menu.style.display==='none'&&!S.locked){
+  ui.classList.add('hidden');stage.style.cursor='none'}},force?6000:3000)}
+document.addEventListener('keydown',function(e){
+ if(e.target.tagName==='INPUT')return;
+ var k=e.key;
+ if(S.locked){if(k==='Escape'||k==='l'||k==='L')$('unlockBtn').click();return}
+ if(k===' '||k==='k'||k==='K'){e.preventDefault();togglePlay()}
+ else if(k==='ArrowRight')seekBy(10);
+ else if(k==='ArrowLeft')seekBy(-10);
+ else if(k==='ArrowUp'){e.preventDefault();setVolume(video.volume+0.05);toast('🔊 '+Math.round(video.volume*100)+'%')}
+ else if(k==='ArrowDown'){e.preventDefault();setVolume(video.volume-0.05);toast('🔊 '+Math.round(video.volume*100)+'%')}
+ else if(k==='f'||k==='F')toggleFullscreen();
+ else if(k==='m'||k==='M')$('muteBtn').click();
+ else if(k==='n'||k==='N')nextPrev(1);
+ else if(k==='p'||k==='P')nextPrev(-1);
+ else if(k==='['||k===']'){var sp=[0.5,0.75,1,1.25,1.5,1.75,2];var i=sp.indexOf(S.speed);
+   i=Math.max(0,Math.min(sp.length-1,i+(k===']'?1:-1)));S.speed=sp[i];video.playbackRate=S.speed;
+   $('speedBtn').textContent=S.speed+'×';toast('⏩ '+S.speed+'×')}
+ else if(k==='Escape'){closeMenu();menu.dataset.kind=''}
+ pokeUI();});
+window.addEventListener('beforeunload',saveResume);
+/* ---------- Boot ---------- */
+fetch(api('info')).then(function(r){return r.json()}).then(function(d){
+ if(d.error){showError(d.error+' — Start.bat দিয়ে আবার খোলো।');return}
+ S.info=d;
+ $('serverBadge').textContent='● Server running :'+d.port;
+ if(d.ffmpeg){$('ffmpegBadge').textContent='FFmpeg ready'+(d.encoder==='h264_amf'?' • AMD HW':'');$('ffmpegBadge').className='badge blue'}
+ else{$('ffmpegBadge').textContent='⚠ FFmpeg নেই — Direct only';$('ffmpegBadge').className='badge warn';
+  toast('⚠ FFmpeg নেই: শুধু Chrome-safe ফাইল চলবে। Internet চালু করে Start.bat আবার চালাও।')}
+ quickButtons();
+ if(d.openFile){var folder=d.openFile.replace(/[\\/][^\\/]*$/,'');
+  loadFolder(folder);
+  setTimeout(function(){var i=S.files.findIndex(function(f){return f.path===d.openFile});
+   if(i>=0)S.idx=i;openPath(d.openFile)},450);
+ }else loadFolder(d.defaultFolder||'');
+}).catch(function(e){showError('Server পাওয়া যাচ্ছে না। Start.bat চালু আছে কিনা দেখো। ('+e.message+')')});
+</script></body></html>
