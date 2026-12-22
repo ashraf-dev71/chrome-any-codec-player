@@ -53,8 +53,10 @@ def find_tool(name):
 
 FFMPEG = find_tool("ffmpeg")
 FFPROBE = find_tool("ffprobe")
-if not (FFMPEG and FFPROBE):
-    FFMPEG = FFPROBE = None
+# ffprobe is optional: without it we probe by parsing `ffmpeg -i` output.
+# That lets the Windows build keep ONLY ffmpeg.exe (half the disk size).
+if os.environ.get("ANYCODEC_NO_FFPROBE") == "1":
+    FFPROBE = None
 
 
 def pick_encoder():
@@ -142,6 +144,54 @@ def default_folder():
     return home_dir()
 
 
+
+def probe_via_ffmpeg(path):
+    """ffprobe-free probing: parse `ffmpeg -i` stderr into ffprobe-like JSON.
+    Used when ffprobe is absent (Windows keeps only ffmpeg.exe on disk)."""
+    try:
+        err = subprocess.run([FFMPEG, "-hide_banner", "-i", path],
+                             capture_output=True, text=True, timeout=60).stderr
+    except Exception:
+        return {}
+    streams = []
+    duration = 0
+    m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", err)
+    if m:
+        duration = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+    chan_map = {"mono": 1, "stereo": 2, "2.1": 3, "3.0": 3, "4.0": 4,
+                "5.0": 5, "5.1": 6, "5.1(side)": 6, "7.1": 8}
+    current = None
+    for line in err.splitlines():
+        sm = re.match(r"\s*Stream #\d+:(\d+)(?:\[[^\]]*\])?(?:\(([a-zA-Z-]+)\))?(?:\[[^\]]*\])?:\s*(Video|Audio|Subtitle|Data):\s*(.*)", line)
+        if sm:
+            idx, lang, ctype, rest = int(sm.group(1)), sm.group(2) or "", sm.group(3).lower(), sm.group(4)
+            codec = re.split(r"[\s,(]", rest)[0]
+            current = {"index": idx, "codec_type": ctype, "codec_name": codec,
+                       "tags": {"language": lang, "title": ""}}
+            if ctype == "video":
+                if "(attached pic)" in rest:
+                    current = None
+                    continue
+                pm = re.search(r",\s*([a-z0-9]+)(?:\(|,)", rest)
+                current["pix_fmt"] = pm.group(1) if pm else ""
+                wm = re.search(r"(?<![0-9a-fA-Fx])(\d{2,5})x(\d{2,5})(?![0-9])", rest)
+                if wm:
+                    current["width"] = int(wm.group(1)); current["height"] = int(wm.group(2))
+                fm = re.search(r"([\d.]+)\s*fps", rest)
+                if fm:
+                    current["avg_frame_rate"] = "%s/1" % fm.group(1)
+            elif ctype == "audio":
+                cm = re.search(r"Hz,\s*([^,]+),", rest)
+                current["channels"] = chan_map.get((cm.group(1).strip() if cm else ""), 0)
+            streams.append(current)
+            continue
+        if current is not None:
+            tm = re.match(r"\s*title\s*:\s*(.+)$", line)
+            if tm:
+                current["tags"]["title"] = tm.group(1).strip()
+    return {"format": {"duration": str(duration)}, "streams": streams}
+
+
 def get_probe(path):
     try:
         st = os.stat(path)
@@ -164,19 +214,22 @@ def get_probe(path):
             result["externalSubs"].append({"name": base + se, "path": cand})
         for hit in sorted(glob.glob(os.path.join(folder, glob.escape(base) + ".*" + se))):
             result["externalSubs"].append({"name": os.path.basename(hit), "path": hit})
-    if not FFPROBE:
+    if not FFMPEG:
         if ext in ("mp4", "m4v", "webm"):
             result["mode"] = "direct"
         with _probe_lock:
             _probe_cache[key] = result
         return result
-    try:
-        out = subprocess.run(
-            [FFPROBE, "-v", "error", "-show_streams", "-show_format", "-of", "json", path],
-            capture_output=True, text=True, timeout=60).stdout
-        j = json.loads(out) if out else {}
-    except Exception:
-        j = {}
+    if FFPROBE:
+        try:
+            out = subprocess.run(
+                [FFPROBE, "-v", "error", "-show_streams", "-show_format", "-of", "json", path],
+                capture_output=True, text=True, timeout=60).stdout
+            j = json.loads(out) if out else {}
+        except Exception:
+            j = {}
+    else:
+        j = probe_via_ffmpeg(path)
     fmt = j.get("format") or {}
     if fmt.get("duration"):
         try:
@@ -213,14 +266,18 @@ def get_probe(path):
                 "index": int(s.get("index") or 0), "codec": codec,
                 "lang": lang, "title": title, "image": codec in IMAGE_SUBS})
     vc = result["video"]["codec"] if result["video"] else ""
+    pix = result["video"]["pixFmt"] if result["video"] else ""
+    # Chrome decodes 8-bit 4:2:0 only: Hi10P/Hi444/RGB must transcode,
+    # never direct/remux (codec name alone is not enough).
+    pix_ok = pix in ("yuv420p", "yuvj420p", "nv12", "")
     ac = result["audio"][0]["codec"] if result["audio"] else ""
     audio_ok = (not result["audio"]) or ac in ("aac", "mp3")
-    if ext in ("mp4", "m4v", "mov") and vc == "h264" and audio_ok:
+    if ext in ("mp4", "m4v", "mov") and vc == "h264" and pix_ok and audio_ok:
         result["mode"] = "direct"
-    elif ext == "webm" and vc in ("vp8", "vp9", "av1") and \
+    elif ext == "webm" and vc in ("vp8", "vp9", "av1") and pix_ok and \
             ((not result["audio"]) or ac in ("opus", "vorbis")):
         result["mode"] = "direct"
-    elif vc == "h264":
+    elif vc == "h264" and pix_ok:
         result["mode"] = "remux"
     elif vc:
         result["mode"] = "transcode"

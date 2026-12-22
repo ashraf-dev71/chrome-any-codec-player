@@ -30,7 +30,7 @@ player "movie.mkv"      # ফাইল সরাসরি play
 
 Manual উপায়ও আছে: ZIP download করে extract করে Windows-এ `Start.bat` double-click, Linux/macOS/Termux-এ `./start.sh`।
 
-**Windows-এ কিছুই install করতে হবে না** — Python না, Node না। Windows 10/11-এর built-in PowerShell 5.1 দিয়েই চলে, প্রথমবার portable FFmpeg নিজে download হয় (~80 MB, একবারই) আর Desktop-এ **Any-Codec Player** shortcut তৈরি হয়। Linux/macOS/Termux-এ engine হলো `player.py` (python3 + FFmpeg, installer নিজে বসিয়ে দেয়) — player-এর look আর feature সব platform-এ একই।
+**Windows-এ কিছুই install করতে হবে না** — Python না, Node না। Windows 10/11-এর built-in PowerShell 5.1 দিয়েই চলে, প্রথমবার portable FFmpeg নিজে download হয় (~37 MB, একবারই) আর Desktop-এ **Any-Codec Player** shortcut তৈরি হয়। Linux/macOS/Termux-এ engine হলো `player.py` (python3 + FFmpeg, installer নিজে বসিয়ে দেয়) — player-এর look আর feature সব platform-এ একই।
 
 ## 🗑 Uninstall (সব platform)
 
@@ -70,6 +70,33 @@ Player চলমান থাকলে আগে ওর window বন্ধ ক�
 - **Speed** 0.5×–2×, **Resume** — যেখানে ছেড়েছিলে সেখান থেকে শুরু, playlist next/prev, auto-next, loop
 - **Liquid Finish UI** + সবকিছুতে animation; **Lite toggle** — পুরনো PC-তে blur/animation কমিয়ে video smooth রাখে
 - Keyboard: `Space` play • `←/→` seek • `↑/↓` volume • `F` fullscreen • `M` mute • `N/P` next/prev
+
+## 🎞 কোন codec চলবে (সৎ হিসাব)
+
+নিচেরগুলো **আসলেই test করে** দেখা (probe + play stream, output যাচাই সহ):
+
+| Test করা ✅ | Mode |
+|---|---|
+| H.264 MP4, AV1 WebM, VP9+Opus WebM | Direct (instant) |
+| H.264 MKV + AC3, H.264 + DTS | Remux (quality loss নেই) |
+| HEVC/H.265 (8-bit + 10-bit) + E-AC3/AC3, XVID/MPEG-4 AVI, MPEG-2, WMV2+WMA, ProRes MOV | Transcode → H.264+AAC |
+| Audio: AAC, MP3, AC3, E-AC3, DTS, Opus, WMA, PCM — multi-track select সহ | |
+| Subtitle: embedded SRT/ASS + বাইরের `.srt`/`.vtt` | |
+
+FFmpeg-এর decoder আছে কিন্তু আমাদের test file বানানো যায়নি, তাই **untested** বলে রাখছি: VC-1/WMV3 (decoder আছে, encoder নেই বলে sample বানানো যায়নি), H.264 Hi10P/Hi444 (এখন transcode-এ যায়, sample দিয়ে যাচাই বাকি)। সাধারণভাবে FFmpeg যা decode করতে পারে (RealVideo, FLV, TS, M2TS, VOB, RMVB ইত্যাদি container/codec) সেটাই transcode হয়ে চলার কথা — কিন্তু test না করে "চলবে" বলছি না।
+
+**চলবে না:** DRM-protected ফাইল (কোনো player-ই পারে না), PGS/VobSub image subtitle (player "unsupported" বলবে)।
+
+## 💾 Size (মাপা, অনুমান না)
+
+| Platform | প্রথম download | Disk-এ থাকে |
+|---|---|---|
+| Windows 10/11 | FFmpeg essentials `.7z` **36.7 MB** (একবারই) | শুধু `ffmpeg.exe` **~111 MB** — নিচে সৎ ব্যাখ্যা |
+| Linux | player ~0.1 MB + system FFmpeg (package manager, shared library) | player ~0.1 MB + system package |
+| macOS | player ~0.1 MB + Homebrew FFmpeg | player ~0.1 MB + brew package |
+| Android Termux | player ~0.1 MB + `pkg` FFmpeg/Python (shared) | ছোট, shared library |
+
+**Windows disk size নিয়ে সৎ কথা:** download 36.7 MB-তে নেমেছে (আগে ~119 MB zip ছিল), আর ffplay/ffprobe/docs ফেলে দিয়ে শুধু `ffmpeg.exe` রাখা হয় (আগের দুই exe মিলিয়ে ~221 MB ছিল, এখন ~111 MB)। কিন্তু full-codec FFmpeg-এর একটা exe-ই ~111 MB — সব codec রেখে এর চেয়ে ছোট official build নেই। Codec বাদ দিয়ে ছোট করা হয়নি, কারণ তাহলে "any codec" কথাটা মিথ্যা হয়ে যেত। আরও ছোট চাইলে option: (1) UPX দিয়ে compress (~40 MB হতে পারে, কিন্তু antivirus false-positive + ধীর start-এর ঝুঁকি), (2) নিজস্ব minimal build (কিছু codec যাবে)। কোনটা চাও বললে সেভাবে করা যাবে।
 
 ## ⚠ সৎ limit
 

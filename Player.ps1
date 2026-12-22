@@ -56,28 +56,70 @@ function Find-Tool($name) {
 
 $Ffmpeg  = Find-Tool 'ffmpeg'
 $Ffprobe = Find-Tool 'ffprobe'
+# ffprobe is optional (probe falls back to parsing `ffmpeg -i`), so the
+# Windows install keeps ONLY ffmpeg.exe - half the disk size.
+if ($env:ANYCODEC_NO_FFPROBE -eq '1') { $Ffprobe = $null }
 
-if ((-not $Ffmpeg -or -not $Ffprobe) -and $IsWin) {
-    Write-Step 'FFmpeg not found. First run only: downloading portable FFmpeg (~80 MB)...'
+if ((-not $Ffmpeg) -and $IsWin) {
+    # Smallest full-codec download: essentials .7z is ~37 MB (the .zip is ~119 MB).
+    # Windows 10/11 ships tar.exe (bsdtar) which extracts .7z; zip is the fallback.
+    # After extract we keep ONLY ffmpeg.exe (no ffplay/ffprobe/docs).
+    Write-Step 'FFmpeg not found. First run only: downloading portable FFmpeg (~37 MB)...'
     Write-Step 'Internet needed this one time. After this, fully offline.'
+    $ffDir = Join-Path $Root 'ffmpeg'
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        $zip = Join-Path $Root 'ffmpeg-download.zip'
         $oldProgress = $ProgressPreference
         $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip -UseBasicParsing
+        $done = $false
+        $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+        if (Test-Path -LiteralPath $tar) {
+            try {
+                $arc = Join-Path $Root 'ffmpeg-download.7z'
+                Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.7z' -OutFile $arc -UseBasicParsing
+                Write-Step 'Download done. Extracting ffmpeg only...'
+                if (-not (Test-Path -LiteralPath $ffDir)) { New-Item -ItemType Directory -Path $ffDir -Force | Out-Null }
+                & $tar -xf $arc -C $ffDir --strip-components 2 '*/bin/ffmpeg.exe' 2>$null
+                Remove-Item $arc -Force -ErrorAction SilentlyContinue
+                if (Test-Path -LiteralPath (Join-Path $ffDir 'ffmpeg.exe')) { $done = $true }
+            } catch { $done = $false }
+        }
+        if (-not $done) {
+            Write-Step 'Trying zip fallback (bigger download)...'
+            $zip = Join-Path $Root 'ffmpeg-download.zip'
+            Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip -UseBasicParsing
+            Expand-Archive -Path $zip -DestinationPath $ffDir -Force
+            Remove-Item $zip -Force -ErrorAction SilentlyContinue
+            # prune everything except ffmpeg.exe
+            Get-ChildItem -Path $ffDir -Recurse -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -ne 'ffmpeg.exe' } |
+                Remove-Item -Force -ErrorAction SilentlyContinue
+            Get-ChildItem -Path $ffDir -Recurse -Directory -ErrorAction SilentlyContinue |
+                Sort-Object { $_.FullName.Length } -Descending |
+                Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue).Count -eq 0 } |
+                Remove-Item -Force -ErrorAction SilentlyContinue
+        }
         $ProgressPreference = $oldProgress
-        Write-Step 'Download done. Extracting into .\ffmpeg ...'
-        Expand-Archive -Path $zip -DestinationPath (Join-Path $Root 'ffmpeg') -Force
-        Remove-Item $zip -Force -ErrorAction SilentlyContinue
         $Ffmpeg  = Find-Tool 'ffmpeg'
         $Ffprobe = Find-Tool 'ffprobe'
     } catch {
         Write-Warn2 ('FFmpeg download failed: ' + $_.Exception.Message)
     }
 }
+# Prune leftovers from older installs (ffplay/ffprobe/docs never used;
+# dropping ffprobe.exe alone saves ~110 MB, probing uses ffmpeg itself).
+if ($IsWin) {
+    try {
+        $ffDir2 = Join-Path $Root 'ffmpeg'
+        if (Test-Path -LiteralPath $ffDir2) {
+            Get-ChildItem -Path $ffDir2 -Recurse -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -in @('ffplay.exe','ffprobe.exe') } |
+                Remove-Item -Force -ErrorAction SilentlyContinue
+        }
+    } catch { }
+}
 
-if ($Ffmpeg -and $Ffprobe) {
+if ($Ffmpeg) {
     Write-Ok 'FFmpeg ready (any codec supported)'
 } else {
     Write-Warn2 'FFmpeg NOT available: only Chrome-safe files (H.264 MP4 / VP9 WebM) will play.'
@@ -861,24 +903,72 @@ function Get-Probe($cfg, $path) {
             $result.externalSubs += @{ name = $h.Name; path = $h.FullName }
         }
     }
-    if (-not $cfg.Ffprobe) {
-        # No ffprobe: guess direct only for likely Chrome-safe extensions
+    if (-not $cfg.Ffmpeg) {
+        # No FFmpeg at all: guess direct only for likely Chrome-safe extensions
         if ($ext -in @('mp4','m4v','webm')) { $result.mode = 'direct' }
         $cfg.ProbeCache[$key] = $result
         return $result
     }
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $cfg.Ffprobe
-    $psi.Arguments = '-v error -show_streams -show_format -of json ' + (Quote-Arg $path)
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.CreateNoWindow = $true
-    $proc = [System.Diagnostics.Process]::Start($psi)
-    $out = $proc.StandardOutput.ReadToEnd()
-    $proc.WaitForExit()
-    if (-not $out) { $cfg.ProbeCache[$key] = $result; return $result }
-    try { $j = $out | ConvertFrom-Json } catch { $cfg.ProbeCache[$key] = $result; return $result }
+    if ($cfg.Ffprobe) {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $cfg.Ffprobe
+        $psi.Arguments = '-v error -show_streams -show_format -of json ' + (Quote-Arg $path)
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.CreateNoWindow = $true
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $out = $proc.StandardOutput.ReadToEnd()
+        $proc.WaitForExit()
+        if (-not $out) { $cfg.ProbeCache[$key] = $result; return $result }
+        try { $j = $out | ConvertFrom-Json } catch { $cfg.ProbeCache[$key] = $result; return $result }
+    } else {
+        # No ffprobe (Windows keeps only ffmpeg.exe): parse `ffmpeg -i` stderr
+        # into the same shape ffprobe JSON would have given us.
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $cfg.Ffmpeg
+        $psi.Arguments = '-hide_banner -i ' + (Quote-Arg $path)
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.CreateNoWindow = $true
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $errText = $proc.StandardError.ReadToEnd()
+        $proc.WaitForExit()
+        $dur = 0
+        if ($errText -match 'Duration:\s*(\d+):(\d+):([\d.]+)') {
+            $dur = [int]$Matches[1] * 3600 + [int]$Matches[2] * 60 + [double]$Matches[3]
+        }
+        $chanMap = @{ mono = 1; stereo = 2; '2.1' = 3; '3.0' = 3; '4.0' = 4; '5.0' = 5; '5.1' = 6; '5.1(side)' = 6; '7.1' = 8 }
+        $streamList = @(); $current = $null
+        foreach ($line in ($errText -split "`r?`n")) {
+            if ($line -match '^\s*Stream #\d+:(\d+)(?:\[[^\]]*\])?(?:\(([a-zA-Z-]+)\))?(?:\[[^\]]*\])?:\s*(Video|Audio|Subtitle|Data):\s*(.*)$') {
+                $idx = [int]$Matches[1]; $lang = [string]$Matches[2]
+                $ctype = $Matches[3].ToLower(); $rest = $Matches[4]
+                $codec = ($rest -split '[\s,(]')[0]
+                $current = @{ index = $idx; codec_type = $ctype; codec_name = $codec
+                              tags = @{ language = $lang; title = '' } }
+                if ($ctype -eq 'video') {
+                    if ($rest -match '\(attached pic\)') { $current = $null; continue }
+                    if ($rest -match ',\s*([a-z0-9]+)(?:\(|,)') { $current.pix_fmt = $Matches[1] } else { $current.pix_fmt = '' }
+                    if ($rest -match '(?<![0-9a-fA-Fx])(\d{2,5})x(\d{2,5})(?![0-9])') {
+                        $current.width = [int]$Matches[1]; $current.height = [int]$Matches[2]
+                    } else { $current.width = 0; $current.height = 0 }
+                    if ($rest -match '([\d.]+)\s*fps') { $current.avg_frame_rate = ($Matches[1] + '/1') }
+                } elseif ($ctype -eq 'audio') {
+                    $current.channels = 0
+                    if ($rest -match 'Hz,\s*([^,]+),') {
+                        $ck = $Matches[1].Trim()
+                        if ($chanMap.ContainsKey($ck)) { $current.channels = $chanMap[$ck] }
+                    }
+                }
+                $streamList += $current
+            } elseif ($current -and $line -match '^\s*title\s*:\s*(.+)$') {
+                $current.tags.title = $Matches[1].Trim()
+            }
+        }
+        $j = @{ format = @{ duration = [string]$dur }; streams = $streamList }
+    }
     if ($j.format -and $j.format.duration) { $result.duration = [double]$j.format.duration }
     $audioList = @(); $subList = @()
     foreach ($s in @($j.streams)) {
@@ -915,13 +1005,16 @@ function Get-Probe($cfg, $path) {
     $result.subtitles = $subList
     # mode decision
     $vc = ''; if ($result.video) { $vc = $result.video.codec }
+    $pix = ''; if ($result.video) { $pix = $result.video.pixFmt }
+    # Chrome decodes 8-bit 4:2:0 only: Hi10P/Hi444/RGB must transcode.
+    $pixOk = ($pix -in @('yuv420p','yuvj420p','nv12',''))
     $ac = ''; if ($audioList.Count -gt 0) { $ac = $audioList[0].codec }
     $audioOk = ($audioList.Count -eq 0) -or ($ac -in @('aac','mp3'))
-    if (($ext -in @('mp4','m4v','mov')) -and $vc -eq 'h264' -and $audioOk) {
+    if (($ext -in @('mp4','m4v','mov')) -and $vc -eq 'h264' -and $pixOk -and $audioOk) {
         $result.mode = 'direct'
-    } elseif ($ext -eq 'webm' -and ($vc -in @('vp8','vp9','av1')) -and (($audioList.Count -eq 0) -or ($ac -in @('opus','vorbis')))) {
+    } elseif ($ext -eq 'webm' -and ($vc -in @('vp8','vp9','av1')) -and $pixOk -and (($audioList.Count -eq 0) -or ($ac -in @('opus','vorbis')))) {
         $result.mode = 'direct'
-    } elseif ($vc -eq 'h264') {
+    } elseif ($vc -eq 'h264' -and $pixOk) {
         $result.mode = 'remux'
     } elseif ($vc) {
         $result.mode = 'transcode'

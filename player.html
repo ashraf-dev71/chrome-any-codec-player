@@ -246,7 +246,9 @@ function showError(msg){$('errText').textContent=msg;$('errBox').style.display='
 function hideError(){$('errBox').style.display='none'}
 /* ---------- Lite ---------- */
 function setLite(on){document.body.classList.toggle('lite',on);$('liteBtn').classList.toggle('on',on);localStorage.setItem('acp_lite',on?'1':'0')}
-setLite(localStorage.getItem('acp_lite')==='1');
+var litePref=localStorage.getItem('acp_lite');
+if(litePref===null){var weak=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)||(navigator.deviceMemory&&navigator.deviceMemory<=4);setLite(!!weak)}
+else setLite(litePref==='1');
 $('liteBtn').onclick=function(){var on=!document.body.classList.contains('lite');setLite(on);toast(on?'Lite mode ON — blur/animation কম, video smooth':'Lite mode OFF — full Liquid Finish')};
 /* ---------- Folder browse ---------- */
 function quickButtons(){var row=$('quickRow');row.innerHTML='';
