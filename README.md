@@ -8,13 +8,37 @@ Play ANY local video file in Chrome — HEVC, AV1, XVID, VP9, MKV, AVI, MOV, TS,
 
 ## 🚀 এক লাইনে install (সব platform)
 
-| Platform | Terminal-এ এই এক লাইন দাও |
-|---|---|
-| **Windows 10** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.ps1 \| iex` |
-| **Windows 11** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.ps1 \| iex` |
-| **Linux** (bash) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh \| bash` |
-| **macOS** (Terminal) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh \| bash` |
-| **Android (Termux)** | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh \| bash` |
+প্রতিটা command-এর পাশে copy button আছে — চাপ দিলেই copy হবে।
+
+### Windows 10 (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.ps1 | iex
+```
+
+### Windows 11 (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.ps1 | iex
+```
+
+### Linux (bash)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh | bash
+```
+
+### macOS (Terminal)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh | bash
+```
+
+### Android (Termux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh | bash
+```
 
 Install শেষ হলেই player নিজে চালু হয়ে Chrome খুলবে। **এরপর থেকে সব platform-এই শুধু `player` লিখলেই চলবে:**
 
@@ -38,13 +62,35 @@ Manual উপায়ও আছে: ZIP download করে extract করে Wi
 
 অথবা platform অনুযায়ী এক লাইন:
 
-| Platform | Uninstall এক লাইন |
-|---|---|
-| **Windows 10** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.ps1 \| iex` |
-| **Windows 11** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.ps1 \| iex` |
-| **Linux** (bash) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh \| bash` |
-| **macOS** (Terminal) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh \| bash` |
-| **Android (Termux)** | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh \| bash` |
+### Windows 10 (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.ps1 | iex
+```
+
+### Windows 11 (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.ps1 | iex
+```
+
+### Linux (bash)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh | bash
+```
+
+### macOS (Terminal)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh | bash
+```
+
+### Android (Termux)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh | bash
+```
 
 Player চলমান থাকলে আগে ওর window বন্ধ করো (Ctrl+C), তারপর uninstall করো।
 
