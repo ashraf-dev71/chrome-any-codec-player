@@ -29,6 +29,17 @@ Write-Host '   Any codec video -> Chrome, custom player' -ForegroundColor Gray
 Write-Host '  ============================================' -ForegroundColor DarkYellow
 Write-Host ''
 
+# ---------- 'player uninstall' ----------
+if ($File -eq 'uninstall') {
+    $un = Join-Path $Root 'uninstall.ps1'
+    if (Test-Path -LiteralPath $un) {
+        & $un
+    } else {
+        Write-Warn2 'uninstall.ps1 missing. Use the one-line uninstaller from the README.'
+    }
+    exit 0
+}
+
 # ---------- Find FFmpeg (portable folder first, then PATH) ----------
 function Find-Tool($name) {
     $exe = $name

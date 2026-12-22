@@ -10,7 +10,8 @@ Play ANY local video file in Chrome — HEVC, AV1, XVID, VP9, MKV, AVI, MOV, TS,
 
 | Platform | Terminal-এ এই এক লাইন দাও |
 |---|---|
-| **Windows 10 / 11** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.ps1 \| iex` |
+| **Windows 10** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.ps1 \| iex` |
+| **Windows 11** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.ps1 \| iex` |
 | **Linux** (bash) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh \| bash` |
 | **macOS** (Terminal) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh \| bash` |
 | **Android (Termux)** | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/install.sh \| bash` |
@@ -30,6 +31,22 @@ player "movie.mkv"      # ফাইল সরাসরি play
 Manual উপায়ও আছে: ZIP download করে extract করে Windows-এ `Start.bat` double-click, Linux/macOS/Termux-এ `./start.sh`।
 
 **Windows-এ কিছুই install করতে হবে না** — Python না, Node না। Windows 10/11-এর built-in PowerShell 5.1 দিয়েই চলে, প্রথমবার portable FFmpeg নিজে download হয় (~80 MB, একবারই) আর Desktop-এ **Any-Codec Player** shortcut তৈরি হয়। Linux/macOS/Termux-এ engine হলো `player.py` (python3 + FFmpeg, installer নিজে বসিয়ে দেয়) — player-এর look আর feature সব platform-এ একই।
+
+## 🗑 Uninstall (সব platform)
+
+সবচেয়ে সহজ: যেকোনো platform-এই শুধু লিখো **`player uninstall`** — কী কী delete হবে দেখিয়ে confirmation চাইবে (default No)। তোমার ভিডিও কখনো delete হবে না; শুধু player-এর নিজের ফোল্ডার, shortcut/`player` command আর PATH entry যাবে।
+
+অথবা platform অনুযায়ী এক লাইন:
+
+| Platform | Uninstall এক লাইন |
+|---|---|
+| **Windows 10** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.ps1 \| iex` |
+| **Windows 11** (PowerShell) | `irm https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.ps1 \| iex` |
+| **Linux** (bash) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh \| bash` |
+| **macOS** (Terminal) | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh \| bash` |
+| **Android (Termux)** | `curl -fsSL https://raw.githubusercontent.com/ashraf-dev71/chrome-any-codec-player/main/uninstall.sh \| bash` |
+
+Player চলমান থাকলে আগে ওর window বন্ধ করো (Ctrl+C), তারপর uninstall করো।
 
 ## 🔑 Permission
 
@@ -65,7 +82,7 @@ Manual উপায়ও আছে: ZIP download করে extract করে Wi
 
 Windows: `Start.bat` → `Player.ps1` (built-in PowerShell 5.1). Linux/macOS/Termux: `player` → `player.py` (python3). দুটোই `127.0.0.1`-এ ছোট্ট local server চালায় random token সহ, Chrome খোলে, `player.html` serve করে। FFmpeg প্রতিটা ফাইল probe করে Direct/Remux/Transcode করে fragmented MP4 হিসেবে পাঠায়; seek বা audio track বদলালে stream ওই জায়গা থেকে আবার শুরু হয়। একবারে একটাই transcode চলে, seek/switch/close করলে সেটা kill হয়ে যায় — background-এ CPU খায় না।
 
-Files: `Start.bat` • `Player.ps1` • `install.ps1` (Windows) • `start.sh` • `player.py` • `install.sh` (Linux/macOS/Termux) • `player.html` • `logo.svg`
+Files: `Start.bat` • `Player.ps1` • `install.ps1` • `uninstall.ps1` (Windows) • `start.sh` • `player.py` • `install.sh` • `uninstall.sh` (Linux/macOS/Termux) • `player.html` • `logo.svg`
 
 ---
 

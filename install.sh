@@ -151,15 +151,17 @@ case ":$PATH:" in
   *":$BIN_DIR:"*) ;;
   *)
     line="export PATH=\"$BIN_DIR:\$PATH\"  # anycodec-player"
-    added=0
+    added=0; already=0
     for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
-      if [ -f "$rc" ] && ! grep -q 'anycodec-player' "$rc" 2>/dev/null; then
+      if [ -f "$rc" ] && grep -q 'anycodec-player' "$rc" 2>/dev/null; then
+        already=1
+      elif [ -f "$rc" ]; then
         printf '\n%s\n' "$line" >> "$rc"
         say "Added $BIN_DIR to PATH in $rc"
         added=1
       fi
     done
-    if [ "$added" = "0" ] && [ "$PLATFORM" != "termux" ]; then
+    if [ "$added" = "0" ] && [ "$already" = "0" ] && [ "$PLATFORM" != "termux" ]; then
       printf '\n%s\n' "$line" >> "$HOME/.bashrc"
       say "Added $BIN_DIR to PATH in $HOME/.bashrc"
     fi

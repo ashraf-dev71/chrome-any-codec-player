@@ -615,6 +615,12 @@ def open_browser(url):
 
 def main():
     global TOKEN, OPEN_FILE, BOUND_PORT
+    if len(sys.argv) > 1 and sys.argv[1] == "uninstall":
+        script = os.path.join(ROOT, "uninstall.sh")
+        if os.path.isfile(script):
+            return subprocess.call(["bash", script] + sys.argv[2:])
+        print("  !!  uninstall.sh missing. Use the one-line uninstaller from the README.")
+        return 1
     ap = argparse.ArgumentParser(description="Chrome Any-Codec Player")
     ap.add_argument("file", nargs="?", default="")
     ap.add_argument("--port", type=int, default=8765)
