@@ -231,18 +231,9 @@ FFmpeg-এর decoder আছে কিন্তু আমাদের test file 
 | 🟡 **Remux** | Codec ঠিক আছে, শুধু container সমস্যা (যেমন H.264 MKV + AC3) | Container বদলে দেওয়া হয় — **quality loss নেই** |
 | 🔴 **Transcode** | Chrome codec-টাই পারে না (HEVC, AV1, XVID…) | FFmpeg দিয়ে H.264+AAC-তে বদলে stream করা হয় |
 
-```mermaid
-flowchart LR
-    A["🎬 তোমার ভিডিও ফাইল"] --> B["🔍 FFmpeg probe"]
-    B --> C{"Chrome নিজে<br/>চালাতে পারে?"}
-    C -- "হ্যাঁ" --> D["🟢 Direct<br/>instant, no conversion"]
-    C -- "শুধু container সমস্যা" --> E["🟡 Remux<br/>quality loss নেই"]
-    C -- "না" --> F["🔴 Transcode<br/>H.264 + AAC"]
-    D --> G["🌐 127.0.0.1 local server<br/>fragmented MP4 stream"]
-    E --> G
-    F --> G
-    G --> H["🎬 Chrome-এ custom player"]
-```
+<p align="center">
+  <img src="flowchart.svg" width="900" alt="How it works: video file, FFmpeg probe, Direct/Remux/Transcode, local server, Chrome custom player">
+</p>
 
 Windows: `Start.bat` → `Player.ps1` (built-in PowerShell 5.1)।
 Linux/macOS/Termux: `player` → `player.py` (python3)। দুটোই `127.0.0.1`-এ ছোট্ট

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" font-family="'Segoe UI', 'Noto Sans Bengali', 'Hind Siliguri', Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101a30"/>
+      <stop offset="1" stop-color="#0a0f1e"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.04"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#9db8e8"/>
+    </marker>
+  </defs>
+
+  <rect x="4" y="4" width="1192" height="652" rx="36" fill="url(#bg)" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="1080" cy="60" r="150" fill="#4285f4" opacity="0.10"/>
+  <circle cx="90" cy="610" r="130" fill="#34a853" opacity="0.08"/>
+
+  <!-- Row 1: file -> probe -> decision -->
+  <g>
+    <rect x="40" y="55" width="250" height="100" rx="24" fill="url(#glass)" stroke="#4285f4" stroke-width="2.5"/>
+    <text x="168" y="98" text-anchor="middle" font-size="24" font-weight="700" fill="#ffffff">🎬 তোমার ভিডিও ফাইল</text>
+    <text x="165" y="130" text-anchor="middle" font-size="19" fill="#b9c9e8">MKV · HEVC · AV1 · যেকোনো</text>
+  </g>
+  <path d="M292 105 H352" stroke="#9db8e8" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <g>
+    <rect x="360" y="55" width="250" height="100" rx="24" fill="url(#glass)" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2.5"/>
+    <text x="485" y="98" text-anchor="middle" font-size="27" font-weight="700" fill="#ffffff">🔍 FFmpeg probe</text>
+    <text x="485" y="130" text-anchor="middle" font-size="19" fill="#b9c9e8">codec + container check</text>
+  </g>
+  <path d="M612 105 H682" stroke="#9db8e8" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <g>
+    <polygon points="870,25 1055,105 870,185 685,105" fill="url(#glass)" stroke="#fbbc05" stroke-width="2.5"/>
+    <text x="870" y="97" text-anchor="middle" font-size="25" font-weight="700" fill="#ffffff">Chrome নিজে</text>
+    <text x="870" y="130" text-anchor="middle" font-size="25" font-weight="700" fill="#ffffff">চালাতে পারে?</text>
+  </g>
+
+  <!-- Decision branches down -->
+  <path d="M800 152 C 620 210, 300 215, 205 262" stroke="#34a853" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <path d="M845 168 C 760 215, 660 220, 612 262" stroke="#fbbc05" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <path d="M940 152 C 1020 195, 1040 215, 1045 262" stroke="#ea4335" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <text x="430" y="205" text-anchor="middle" font-size="21" font-weight="700" fill="#5fd08a">হ্যাঁ</text>
+  <text x="700" y="222" text-anchor="middle" font-size="20" font-weight="700" fill="#ffd34d">শুধু container সমস্যা</text>
+  <text x="1085" y="205" font-size="21" font-weight="700" fill="#ff8a80">না</text>
+
+  <!-- Row 2: three modes -->
+  <g>
+    <rect x="55" y="270" width="300" height="105" rx="24" fill="url(#glass)" stroke="#34a853" stroke-width="2.5"/>
+    <circle cx="95" cy="308" r="11" fill="#34a853"/>
+    <text x="205" y="318" text-anchor="middle" font-size="29" font-weight="800" fill="#ffffff">Direct</text>
+    <text x="205" y="350" text-anchor="middle" font-size="19" fill="#b9c9e8">instant · no conversion</text>
+  </g>
+  <g>
+    <rect x="450" y="270" width="300" height="105" rx="24" fill="url(#glass)" stroke="#fbbc05" stroke-width="2.5"/>
+    <circle cx="490" cy="308" r="11" fill="#fbbc05"/>
+    <text x="600" y="318" text-anchor="middle" font-size="29" font-weight="800" fill="#ffffff">Remux</text>
+    <text x="600" y="350" text-anchor="middle" font-size="19" fill="#b9c9e8">container বদল · quality loss নেই</text>
+  </g>
+  <g>
+    <rect x="845" y="270" width="300" height="105" rx="24" fill="url(#glass)" stroke="#ea4335" stroke-width="2.5"/>
+    <circle cx="885" cy="308" r="11" fill="#ea4335"/>
+    <text x="995" y="318" text-anchor="middle" font-size="29" font-weight="800" fill="#ffffff">Transcode</text>
+    <text x="995" y="350" text-anchor="middle" font-size="19" fill="#b9c9e8">H.264 + AAC-তে বদলে stream</text>
+  </g>
+
+  <!-- Converge to server -->
+  <path d="M205 377 C 205 440, 330 445, 400 478" stroke="#9db8e8" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <path d="M600 377 C 600 435, 520 450, 470 478" stroke="#9db8e8" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <path d="M995 377 C 995 445, 700 450, 545 478" stroke="#9db8e8" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+
+  <!-- Row 3: server -> player -->
+  <g>
+    <rect x="255" y="485" width="330" height="105" rx="24" fill="url(#glass)" stroke="#4285f4" stroke-width="2.5"/>
+    <text x="420" y="528" text-anchor="middle" font-size="26" font-weight="700" fill="#ffffff">🌐 127.0.0.1 local server</text>
+    <text x="420" y="560" text-anchor="middle" font-size="19" fill="#b9c9e8">fragmented MP4 stream · offline</text>
+  </g>
+  <path d="M587 537 H652" stroke="#9db8e8" stroke-width="3.5" fill="none" marker-end="url(#arr)"/>
+  <g>
+    <rect x="660" y="485" width="330" height="105" rx="24" fill="url(#glass)" stroke="#34a853" stroke-width="2.5"/>
+    <circle cx="715" cy="537" r="26" fill="#4285f4"/>
+    <path d="M706 522 L732 537 L706 552 Z" fill="#ffffff"/>
+    <text x="868" y="528" text-anchor="middle" font-size="24" font-weight="700" fill="#ffffff">Chrome custom player</text>
+    <text x="868" y="560" text-anchor="middle" font-size="19" fill="#b9c9e8">MX / VLC style controls</text>
+  </g>
+</svg>
