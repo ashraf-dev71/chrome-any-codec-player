@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Continue'
 $Root = $PSScriptRoot
 if (-not $Root) { $Root = (Get-Location).Path }
 $IsWin = ($env:OS -eq 'Windows_NT')
-$Version = '1.1.0'
+$Version = '1.2.0'
 
 function Write-Step($msg) { Write-Host ('  ' + $msg) -ForegroundColor Cyan }
 function Write-Ok($msg)   { Write-Host ('  OK  ' + $msg) -ForegroundColor Green }
@@ -24,7 +24,7 @@ function Write-Warn2($msg){ Write-Host ('  !!  ' + $msg) -ForegroundColor Yellow
 
 Write-Host ''
 Write-Host '  ============================================' -ForegroundColor DarkYellow
-Write-Host '   Chrome Any-Codec Player v1.1.0' -ForegroundColor White
+Write-Host '   Chrome Any-Codec Player v1.2.0' -ForegroundColor White
 Write-Host '   Any codec video -> Chrome, custom player' -ForegroundColor Gray
 Write-Host '  ============================================' -ForegroundColor DarkYellow
 Write-Host ''
@@ -798,6 +798,13 @@ $config = [hashtable]::Synchronized(@{
     OpenFile    = $openFile
     IsWin       = $IsWin
     ProbeCache  = [hashtable]::Synchronized(@{})
+    ProbeOrder  = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    SubCache    = [hashtable]::Synchronized(@{})
+    SubOrder    = [System.Collections.ArrayList]::Synchronized((New-Object System.Collections.ArrayList))
+    PrewarmBusy = $false
+    PrewarmPs   = $null
+    PrewarmRs   = $null
+    Iss         = $null
     CurrentProc = $null
     Lock        = New-Object object
 })
@@ -839,10 +846,13 @@ if (-not $NoBrowser) {
 }
 
 # ---------- Request handler (runs in runspace pool, PS 5.1 safe) ----------
+# Handler functions are loaded ONCE into the runspace pool's initial
+# session state (see pool creation below); each request then runs a
+# one-line script instead of re-parsing ~600 lines per request, which
+# was a large slice of click latency on low-end PCs.
 $HandlerCode = @'
-$ctx = $args[0]
-$cfg = $args[1]
-$VideoExts = @('.mp4','.m4v','.mkv','.avi','.mov','.webm','.ts','.m2ts','.wmv','.flv','.3gp','.mpg','.mpeg','.ogv','.vob','.rmvb','.divx','.f4v')
+function Invoke-AcpRequest($ctx, $cfg) {
+$VideoExts = @('.mp4','.m4v','.mkv','.avi','.mov','.webm','.ts','.m2ts','.wmv','.flv','.3gp','.mpg','.mpeg','.ogv','.vob','.rmvb','.divx','.f4v','.mp3','.m4a','.aac','.flac','.ogg','.oga','.opus','.wav','.wma','.mka')
 
 function Send-Bytes($res, $bytes, $contentType, $status) {
     try {
@@ -877,7 +887,43 @@ function Set-Current($cfg, $proc) {
     [System.Threading.Monitor]::Enter($cfg.Lock)
     try { $cfg.CurrentProc = $proc } finally { [System.Threading.Monitor]::Exit($cfg.Lock) }
 }
-function Get-Probe($cfg, $path) {
+function Set-ProbeCache($cfg, $key, $result) {
+    [System.Threading.Monitor]::Enter($cfg.Lock)
+    try {
+        if (-not $cfg.ProbeCache.ContainsKey($key)) { [void]$cfg.ProbeOrder.Add($key) }
+        $cfg.ProbeCache[$key] = $result
+        while ($cfg.ProbeOrder.Count -gt 256) {
+            $old = $cfg.ProbeOrder[0]
+            $cfg.ProbeOrder.RemoveAt(0)
+            $cfg.ProbeCache.Remove($old)
+        }
+    } finally { [System.Threading.Monitor]::Exit($cfg.Lock) }
+}
+function Start-Prewarm($cfg, $paths) {
+    if (-not $cfg.Ffmpeg -or -not $cfg.Iss -or $paths.Count -eq 0) { return }
+    [System.Threading.Monitor]::Enter($cfg.Lock)
+    try {
+        if ($cfg.PrewarmBusy) { return }
+        $cfg.PrewarmBusy = $true
+        if ($cfg.PrewarmPs) { try { $cfg.PrewarmPs.Dispose() } catch { }; $cfg.PrewarmPs = $null }
+        if ($cfg.PrewarmRs) { try { $cfg.PrewarmRs.Dispose() } catch { }; $cfg.PrewarmRs = $null }
+    } finally { [System.Threading.Monitor]::Exit($cfg.Lock) }
+    try {
+        $first = @($paths | Select-Object -First 48)
+        $rs = [runspacefactory]::CreateRunspace($cfg.Iss)
+        $rs.Open()
+        $ps = [powershell]::Create()
+        $ps.Runspace = $rs
+        [void]$ps.AddScript('Invoke-AcpRequest $args[0] $args[1]').AddArgument(@{ prewarm = $first }).AddArgument($cfg)
+        $cfg.PrewarmRs = $rs
+        $cfg.PrewarmPs = $ps
+        [void]$ps.BeginInvoke()
+    } catch {
+        [System.Threading.Monitor]::Enter($cfg.Lock)
+        try { $cfg.PrewarmBusy = $false } finally { [System.Threading.Monitor]::Exit($cfg.Lock) }
+    }
+}
+function Get-Probe($cfg, $path, $low) {
     $item = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
     if (-not $item) { return $null }
     $key = $path + '|' + $item.Length + '|' + $item.LastWriteTimeUtc.Ticks
@@ -887,7 +933,7 @@ function Get-Probe($cfg, $path) {
     $result = @{
         path = $path; name = $item.Name; ext = $ext; size = $item.Length
         duration = 0; video = $null; audio = @(); subtitles = @(); externalSubs = @()
-        mode = 'unsupported'; ffmpeg = [bool]$cfg.Ffmpeg
+        mode = 'unsupported'; audioOnly = $false; ffmpeg = [bool]$cfg.Ffmpeg
     }
     # external subtitles next to the file
     $dir = [System.IO.Path]::GetDirectoryName($path)
@@ -905,23 +951,25 @@ function Get-Probe($cfg, $path) {
     }
     if (-not $cfg.Ffmpeg) {
         # No FFmpeg at all: guess direct only for likely Chrome-safe extensions
-        if ($ext -in @('mp4','m4v','webm')) { $result.mode = 'direct' }
-        $cfg.ProbeCache[$key] = $result
+        if ($ext -in @('mp4','m4v','webm','mp3','m4a','aac','flac','ogg','oga','opus','wav')) { $result.mode = 'direct' }
+        Set-ProbeCache $cfg $key $result
         return $result
     }
     if ($cfg.Ffprobe) {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $cfg.Ffprobe
-        $psi.Arguments = '-v error -show_streams -show_format -of json ' + (Quote-Arg $path)
+        # Only the fields we use: ~40% faster than -show_streams.
+        $psi.Arguments = '-v error -show_entries stream=index,codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,channels,duration:stream_tags=language,title:format=duration -of json ' + (Quote-Arg $path)
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
         $psi.CreateNoWindow = $true
         $proc = [System.Diagnostics.Process]::Start($psi)
+        if ($low) { try { $proc.PriorityClass = 'BelowNormal' } catch { } }
         $out = $proc.StandardOutput.ReadToEnd()
         $proc.WaitForExit()
-        if (-not $out) { $cfg.ProbeCache[$key] = $result; return $result }
-        try { $j = $out | ConvertFrom-Json } catch { $cfg.ProbeCache[$key] = $result; return $result }
+        if (-not $out) { Set-ProbeCache $cfg $key $result; return $result }
+        try { $j = $out | ConvertFrom-Json } catch { Set-ProbeCache $cfg $key $result; return $result }
     } else {
         # No ffprobe (Windows keeps only ffmpeg.exe): parse `ffmpeg -i` stderr
         # into the same shape ffprobe JSON would have given us.
@@ -933,6 +981,7 @@ function Get-Probe($cfg, $path) {
         $psi.RedirectStandardError = $true
         $psi.CreateNoWindow = $true
         $proc = [System.Diagnostics.Process]::Start($psi)
+        if ($low) { try { $proc.PriorityClass = 'BelowNormal' } catch { } }
         $errText = $proc.StandardError.ReadToEnd()
         $proc.WaitForExit()
         $dur = 0
@@ -1018,8 +1067,22 @@ function Get-Probe($cfg, $path) {
         $result.mode = 'remux'
     } elseif ($vc) {
         $result.mode = 'transcode'
+    } elseif ($audioList.Count -gt 0) {
+        # Audio-only file (song): no video stream is NOT unsupported.
+        $result.audioOnly = $true
+        if (($ext -eq 'mp3' -and $ac -eq 'mp3') -or
+            (($ext -in @('m4a','mp4','m4v','mov','aac')) -and ($ac -in @('aac','mp3'))) -or
+            (($ext -in @('ogg','oga')) -and ($ac -in @('opus','vorbis','flac'))) -or
+            ($ext -eq 'opus' -and $ac -eq 'opus') -or
+            ($ext -eq 'flac' -and $ac -eq 'flac') -or
+            ($ext -eq 'wav' -and $ac.StartsWith('pcm_'))) {
+            $result.mode = 'direct'
+        } else {
+            # e.g. WMA / AC3 / DTS song: stream as AAC in fragmented MP4.
+            $result.mode = 'transcode'
+        }
     }
-    $cfg.ProbeCache[$key] = $result
+    Set-ProbeCache $cfg $key $result
     return $result
 }
 function Start-FfmpegPipe($cfg, $res, $argString) {
@@ -1040,6 +1103,7 @@ function Start-FfmpegPipe($cfg, $res, $argString) {
         $res.ContentType = 'video/mp4'
         $res.SendChunked = $true
         $res.Headers.Add('Cache-Control', 'no-store')
+        try { $res.OutputStream.Flush() } catch { }
         $buf = New-Object byte[] 65536
         $stream = $proc.StandardOutput.BaseStream
         while ($true) {
@@ -1057,6 +1121,28 @@ function Start-FfmpegPipe($cfg, $res, $argString) {
     try { $res.Close() } catch { }
 }
 
+if ($ctx -eq 'warmup') {
+    # Exercise the probe path once per runspace so first click does not
+    # pay function-body compile + first ffmpeg spawn in this runspace.
+    try { [void](Get-Probe $cfg (Join-Path $cfg.Root 'player.html') $true) } catch { }
+    return
+}
+if ($ctx -is [hashtable] -and $ctx.ContainsKey('prewarm')) {
+    # Background probe pre-warm: sequential, low priority, pauses while
+    # a stream is playing so it never competes with playback start.
+    try {
+        foreach ($p in $ctx.prewarm) {
+            while ($cfg.CurrentProc -and -not $cfg.CurrentProc.HasExited) {
+                Start-Sleep -Milliseconds 500
+            }
+            try { [void](Get-Probe $cfg $p $true) } catch { }
+        }
+    } finally {
+        [System.Threading.Monitor]::Enter($cfg.Lock)
+        try { $cfg.PrewarmBusy = $false } finally { [System.Threading.Monitor]::Exit($cfg.Lock) }
+    }
+    return
+}
 try {
     $req = $ctx.Request
     $res = $ctx.Response
@@ -1140,6 +1226,7 @@ try {
             }
         } catch { }
         Send-Json $res @{ path = $dirFull; parent = $parent; folders = $folders; files = $files } 200
+        Start-Prewarm $cfg @($files | ForEach-Object { $_.path })
         return
     }
 
@@ -1149,7 +1236,7 @@ try {
             Send-Json $res @{ error = 'File not found' } 404
             return
         }
-        $probe = Get-Probe $cfg $file
+        $probe = Get-Probe $cfg $file $false
         if (-not $probe) { Send-Json $res @{ error = 'Probe failed' } 500; return }
         Send-Json $res $probe 200
         return
@@ -1181,17 +1268,39 @@ try {
         }
         # Get full VTT, then shift cues by seek offset in PowerShell.
         # (ffmpeg -ss does not reliably drop/shift subtitle cues.)
-        $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = $cfg.Ffmpeg
-        $psi.Arguments = '-hide_banner -loglevel error -nostdin -i ' + (Quote-Arg $src) + $mapArg + ' -f webvtt pipe:1'
-        $psi.UseShellExecute = $false
-        $psi.RedirectStandardOutput = $true
-        $psi.RedirectStandardError = $true
-        $psi.CreateNoWindow = $true
-        $proc = [System.Diagnostics.Process]::Start($psi)
-        $proc.BeginErrorReadLine()
-        $vtt = $proc.StandardOutput.ReadToEnd()
-        $proc.WaitForExit()
+        # Cached unshifted so seeks never re-scan the whole file, and
+        # BelowNormal so it cannot starve the stream starting beside it.
+        $srcItem = Get-Item -LiteralPath $src -ErrorAction SilentlyContinue
+        $subKey = ''
+        if ($srcItem) { $subKey = $src + '|' + $mapArg + '|' + $srcItem.Length + '|' + $srcItem.LastWriteTimeUtc.Ticks }
+        $vtt = $null
+        if ($subKey -and $cfg.SubCache.ContainsKey($subKey)) { $vtt = $cfg.SubCache[$subKey] }
+        if ($null -eq $vtt) {
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $cfg.Ffmpeg
+            $psi.Arguments = '-hide_banner -loglevel error -nostdin -i ' + (Quote-Arg $src) + $mapArg + ' -f webvtt pipe:1'
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $psi.CreateNoWindow = $true
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            try { $proc.PriorityClass = 'BelowNormal' } catch { }
+            $proc.BeginErrorReadLine()
+            $vtt = $proc.StandardOutput.ReadToEnd()
+            $proc.WaitForExit()
+            if ($subKey -and $vtt) {
+                [System.Threading.Monitor]::Enter($cfg.Lock)
+                try {
+                    if (-not $cfg.SubCache.ContainsKey($subKey)) { [void]$cfg.SubOrder.Add($subKey) }
+                    $cfg.SubCache[$subKey] = $vtt
+                    while ($cfg.SubOrder.Count -gt 32) {
+                        $oldSub = $cfg.SubOrder[0]
+                        $cfg.SubOrder.RemoveAt(0)
+                        $cfg.SubCache.Remove($oldSub)
+                    }
+                } finally { [System.Threading.Monitor]::Exit($cfg.Lock) }
+            }
+        }
         if ($t -gt 0 -and $vtt) {
             $inv = [System.Globalization.CultureInfo]::InvariantCulture
             $outLines = New-Object System.Collections.ArrayList
@@ -1242,10 +1351,13 @@ try {
         $audioIdx = 0; [int]::TryParse($q['audio'], [ref]$audioIdx) | Out-Null
         if ($audioIdx -lt 0) { $audioIdx = 0 }
         $quality = $q['quality']; if (-not $quality) { $quality = 'auto' }
-        $probe = Get-Probe $cfg $file
+        $probe = Get-Probe $cfg $file $false
         $mode = 'unsupported'
         if ($probe) { $mode = $probe.mode }
-        if ($quality -eq '480' -and $cfg.Ffmpeg) { $mode = 'transcode' }
+        # Resume/seek past the end would make ffmpeg emit an empty stream
+        # Chrome cannot start; clamp to just before the end instead.
+        if ($probe -and $probe.duration -gt 2 -and $t -ge $probe.duration) { $t = $probe.duration - 1 }
+        if ($quality -eq '480' -and $cfg.Ffmpeg -and $probe -and $probe.video) { $mode = 'transcode' }
         if ($mode -eq 'direct' -and $audioIdx -gt 0 -and $cfg.Ffmpeg) { $mode = 'remux' }
 
         if ($mode -eq 'direct') {
@@ -1275,6 +1387,12 @@ try {
             $ctype = 'video/mp4'
             if ($ext -eq '.webm') { $ctype = 'video/webm' }
             elseif ($ext -eq '.mov') { $ctype = 'video/quicktime' }
+            elseif ($ext -eq '.mp3') { $ctype = 'audio/mpeg' }
+            elseif ($ext -eq '.m4a') { $ctype = 'audio/mp4' }
+            elseif ($ext -eq '.aac') { $ctype = 'audio/aac' }
+            elseif ($ext -eq '.flac') { $ctype = 'audio/flac' }
+            elseif ($ext -in @('.ogg','.oga','.opus')) { $ctype = 'audio/ogg' }
+            elseif ($ext -eq '.wav') { $ctype = 'audio/wav' }
             try {
                 if ($isRange) {
                     $res.StatusCode = 206
@@ -1286,7 +1404,7 @@ try {
                 $fs = [System.IO.File]::OpenRead($file)
                 try {
                     [void]$fs.Seek($start, [System.IO.SeekOrigin]::Begin)
-                    $buf = New-Object byte[] 65536
+                    $buf = New-Object byte[] 131072
                     $remaining = $end - $start + 1
                     while ($remaining -gt 0) {
                         $toRead = [math]::Min($buf.Length, $remaining)
@@ -1308,15 +1426,19 @@ try {
 
         $tStr = $t.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)
         $hasAudio = ($probe -and $probe.audio -and $probe.audio.Count -gt 0)
+        $hasVideo = ($probe -and $probe.video)
         $audioCodec = ''
         if ($hasAudio -and $audioIdx -lt $probe.audio.Count) { $audioCodec = $probe.audio[$audioIdx].codec }
-        $args = '-hide_banner -loglevel error -nostdin -ss ' + $tStr + ' -i ' + (Quote-Arg $file) + ' -map 0:v:0'
+        $args = '-hide_banner -loglevel error -nostdin -ss ' + $tStr + ' -i ' + (Quote-Arg $file)
+        if ($hasVideo) { $args += ' -map 0:v:0' }
         if ($hasAudio) { $args += ' -map 0:a:' + $audioIdx }
         $args += ' -sn -dn'
-        if ($mode -eq 'remux') {
-            $args += ' -c:v copy'
+        if ($mode -eq 'remux' -or -not $hasVideo) {
+            # Audio-only (song) lands here too: no -map 0:v:0 to fail on,
+            # copy Chrome-safe audio, else AAC in fragmented MP4.
+            if ($hasVideo) { $args += ' -c:v copy' }
             if ($audioCodec -in @('aac','mp3')) { $args += ' -c:a copy' }
-            else { $args += ' -c:a aac -b:a 160k -ac 2' }
+            elseif ($hasAudio) { $args += ' -c:a aac -b:a 160k -ac 2' }
         } else {
             $capH = 720
             if ($quality -eq '480') { $capH = 480 }
@@ -1332,11 +1454,13 @@ try {
                 elseif ($quality -eq 'original') { $bv = '6000k'; $maxr = '9000k' }
                 $args += ' -c:v h264_amf -quality speed -b:v ' + $bv + ' -maxrate ' + $maxr + ' -bufsize 6000k -pix_fmt yuv420p'
             } else {
-                $args += ' -c:v libx264 -preset ultrafast -crf 23 -profile:v high -level 4.1 -pix_fmt yuv420p'
+                $args += ' -c:v libx264 -preset ultrafast -tune zerolatency -crf 23 -profile:v high -level 4.1 -pix_fmt yuv420p'
             }
             if ($hasAudio) { $args += ' -c:a aac -b:a 160k -ac 2' }
         }
-        $args += ' -avoid_negative_ts make_zero -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 1000000 -f mp4 pipe:1'
+        # 0.5s fragments + flush every packet: Chrome gets a complete
+        # playable fragment roughly twice as soon as with 1s fragments.
+        $args += ' -avoid_negative_ts make_zero -flush_packets 1 -movflags +frag_keyframe+empty_moov+default_base_moof -frag_duration 500000 -f mp4 pipe:1'
         Start-FfmpegPipe $cfg $res $args
         return
     }
@@ -1345,17 +1469,40 @@ try {
 } catch {
     try { Send-Json $ctx.Response @{ error = $_.Exception.Message } 500 } catch { }
 }
+}
 '@
 
-$pool = [runspacefactory]::CreateRunspacePool(1, 8)
+# Load the handler into the pool's initial session state ONCE (parsed a
+# single time at startup), then warm 3 runspaces so the first clicks do
+# not pay runspace creation + function compile either.
+$iss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+$tokens = $null; $parseErrs = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseInput($HandlerCode, [ref]$tokens, [ref]$parseErrs)
+$fnAst = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Invoke-AcpRequest' }, $false)
+$fnBody = $fnAst.Body.Extent.Text
+$fnBody = 'param($ctx, $cfg)' + "`n" + $fnBody.Substring(1, $fnBody.Length - 2)
+$iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry('Invoke-AcpRequest', $fnBody)))
+$config.Iss = $iss
+$pool = [runspacefactory]::CreateRunspacePool(3, 8, $iss, $Host)
 $pool.Open()
+$warmJobs = @()
+foreach ($w in 1..3) {
+    $warm = [powershell]::Create()
+    $warm.RunspacePool = $pool
+    [void]$warm.AddScript('Invoke-AcpRequest $args[0] $args[1]').AddArgument('warmup').AddArgument($config)
+    $warmJobs += @{ ps = $warm; handle = $warm.BeginInvoke() }
+}
+foreach ($wj in $warmJobs) {
+    try { [void]$wj.ps.EndInvoke($wj.handle) } catch { }
+    $wj.ps.Dispose()
+}
 $jobs = New-Object System.Collections.ArrayList
 try {
     while ($listener.IsListening) {
         $ctx = $listener.GetContext()
         $ps = [powershell]::Create()
         $ps.RunspacePool = $pool
-        [void]$ps.AddScript($HandlerCode).AddArgument($ctx).AddArgument($config)
+        [void]$ps.AddScript('Invoke-AcpRequest $args[0] $args[1]').AddArgument($ctx).AddArgument($config)
         $handle = $ps.BeginInvoke()
         [void]$jobs.Add(@{ ps = $ps; handle = $handle })
         # prune finished jobs

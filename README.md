@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="#install"><img alt="Platforms: Windows 10/11, Linux, macOS, Termux" src="https://img.shields.io/badge/Platforms-Windows_10%2F11_%7C_Linux_%7C_macOS_%7C_Termux-2563eb?style=for-the-badge"></a>
-  <a href="#install"><img alt="Version v1.1.0" src="https://img.shields.io/badge/Version-v1.1.0-16a34a?style=for-the-badge"></a>
+  <a href="#install"><img alt="Version v1.2.0" src="https://img.shields.io/badge/Version-v1.2.0-16a34a?style=for-the-badge"></a>
   <a href="#offline"><img alt="Offline after first run" src="https://img.shields.io/badge/Offline-after_first_run-0891b2?style=for-the-badge"></a>
   <a href="#install"><img alt="Windows: no Python needed" src="https://img.shields.io/badge/Windows-No_Python_needed-f59e0b?style=for-the-badge"></a>
 </p>
@@ -31,6 +31,12 @@
 > [!NOTE]
 > **এক কথায়:** Chrome যেসব ফাইল নিজে চালাতে পারে না, সেগুলোও এখানে চলবে — ফাইল তোমার
 > নিজের device-এই থাকে, কোথাও upload হয় না। প্রথমবারের পর সম্পূর্ণ **offline**।
+
+> [!TIP]
+> **v1.2.0 নতুন:** folder panel slide-hide button (`B` key), নতুন folder/file
+> browser design, premium button design, ছোট গান/audio file এখন চলবে
+> (আগে start-ই হতো না — bug fix), play start অনেক fast (probe pre-warm +
+> ছোট fragment)।
 
 <!--
   OPTIONAL SCREENSHOT — currently commented out on purpose.
@@ -60,7 +66,10 @@
 | 📱 | **MX Player style** | বামে brightness slider, ডানে volume slider, মাঝখানে play/pause + prev/next, উপরে audio/CC/lock/menu |
 | ⚡ | **Quality modes** | Auto 720p (পুরনো PC-র জন্য হালকা) / 480p Fast / Original; hardware encoder থাকলে (AMD / Apple VideoToolbox) নিজে ব্যবহার করে |
 | ⏩ | **Speed + Resume** | 0.5×–2× speed, যেখানে ছেড়েছিলে সেখান থেকে শুরু, playlist next/prev, auto-next, loop |
-| 🪶 | **Liquid Finish UI** | সবকিছুতে animation; **Lite toggle** — পুরনো PC-তে blur/animation কমিয়ে video smooth রাখে |
+| 🪶 | **Liquid Finish UI** | Premium glossy button, সবকিছুতে animation — design-টাই পুরনো PC-তে smooth চলার মতো হালকা করে বানানো, আলাদা কোনো mode লাগে না |
+| 🗂 | **Slide folder panel** | Edge button / `B` key দিয়ে folder panel slide করে hide/show, video পুরো জায়গা পায়, পছন্দ মনে থাকে |
+| 🎵 | **গানও চলবে** | MP3/M4A/FLAC/OGG/WAV সহ audio file list-এ দেখায়, now-playing view-তে instant play |
+| ⚡ | **Fast start** | Folder খুললেই background-এ probe pre-warm, click-এ cache hit — play শুরু আগের চেয়ে অনেক দ্রুত |
 | 🔌 | **Offline-first** | প্রথমবারের পর internet লাগে না, কোনো telemetry / update check নেই |
 
 ---
@@ -206,6 +215,7 @@ FFmpeg-এর decoder আছে কিন্তু আমাদের test file 
 | `F` | Fullscreen |
 | `M` | Mute |
 | `N` / `P` | Next / Previous |
+| `B` | Folder panel hide / show (slide) |
 
 ---
 
@@ -377,8 +387,7 @@ Windows-এ কখনোই না। Linux-এ python3/ffmpeg না থাক�
 <summary><strong>ভিডিও আটকে আটকে চলছে / buffer হচ্ছে?</strong></summary>
 
 Quality **480p Fast** দাও — বিশেষ করে 4K HEVC বা ফোনে (Termux) বড় HEVC
-ফাইলের ক্ষেত্রে। পুরনো PC-তে **Lite toggle** চালু করলে blur/animation কমে
-video smooth থাকে।
+ফাইলের ক্ষেত্রে।
 
 </details>
 

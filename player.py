@@ -21,11 +21,14 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 VIDEO_EXTS = {".mp4", ".m4v", ".mkv", ".avi", ".mov", ".webm", ".ts", ".m2ts",
               ".wmv", ".flv", ".3gp", ".mpg", ".mpeg", ".ogv", ".vob",
-              ".rmvb", ".divx", ".f4v"}
+              ".rmvb", ".divx", ".f4v",
+              # audio-only files (songs) list + play too
+              ".mp3", ".m4a", ".aac", ".flac", ".ogg", ".oga", ".opus",
+              ".wav", ".wma", ".mka"}
 IMAGE_SUBS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"}
 
 
@@ -94,6 +97,23 @@ OPEN_FILE = ""
 BOUND_PORT = 8765
 _probe_cache = {}
 _probe_lock = threading.Lock()
+_sub_cache = {}
+_prewarm_busy = {"on": False}
+
+
+def _cache_put(cache, key, value, cap):
+    with _probe_lock:
+        cache[key] = value
+        while len(cache) > cap:  # bounded: evict oldest first
+            cache.pop(next(iter(cache)))
+
+
+def _nice_kwargs(low):
+    # Background work (prewarm probe, subtitle scan) must not steal CPU
+    # from the transcode that is starting on a low-end machine.
+    if low and os.name == "posix":
+        return {"preexec_fn": lambda: os.nice(10)}
+    return {}
 _current = {"proc": None}
 _current_lock = threading.Lock()
 
@@ -145,12 +165,13 @@ def default_folder():
 
 
 
-def probe_via_ffmpeg(path):
+def probe_via_ffmpeg(path, low=False):
     """ffprobe-free probing: parse `ffmpeg -i` stderr into ffprobe-like JSON.
     Used when ffprobe is absent (Windows keeps only ffmpeg.exe on disk)."""
     try:
         err = subprocess.run([FFMPEG, "-hide_banner", "-i", path],
-                             capture_output=True, text=True, timeout=60).stderr
+                             capture_output=True, text=True, timeout=60,
+                             **_nice_kwargs(low)).stderr
     except Exception:
         return {}
     streams = []
@@ -192,7 +213,7 @@ def probe_via_ffmpeg(path):
     return {"format": {"duration": str(duration)}, "streams": streams}
 
 
-def get_probe(path):
+def get_probe(path, low=False):
     try:
         st = os.stat(path)
     except OSError:
@@ -205,7 +226,7 @@ def get_probe(path):
     result = {"path": path, "name": os.path.basename(path), "ext": ext,
               "size": st.st_size, "duration": 0, "video": None, "audio": [],
               "subtitles": [], "externalSubs": [], "mode": "unsupported",
-              "ffmpeg": bool(FFMPEG)}
+              "audioOnly": False, "ffmpeg": bool(FFMPEG)}
     folder = os.path.dirname(path)
     base = os.path.splitext(os.path.basename(path))[0]
     for se in (".srt", ".vtt"):
@@ -215,21 +236,27 @@ def get_probe(path):
         for hit in sorted(glob.glob(os.path.join(folder, glob.escape(base) + ".*" + se))):
             result["externalSubs"].append({"name": os.path.basename(hit), "path": hit})
     if not FFMPEG:
-        if ext in ("mp4", "m4v", "webm"):
+        if ext in ("mp4", "m4v", "webm", "mp3", "m4a", "aac", "flac",
+                   "ogg", "oga", "opus", "wav"):
             result["mode"] = "direct"
-        with _probe_lock:
-            _probe_cache[key] = result
+        _cache_put(_probe_cache, key, result, 256)
         return result
     if FFPROBE:
         try:
+            # Only the fields we use: ~40% faster than -show_streams.
             out = subprocess.run(
-                [FFPROBE, "-v", "error", "-show_streams", "-show_format", "-of", "json", path],
-                capture_output=True, text=True, timeout=60).stdout
+                [FFPROBE, "-v", "error", "-show_entries",
+                 "stream=index,codec_type,codec_name,width,height,pix_fmt,"
+                 "avg_frame_rate,channels,duration:"
+                 "stream_tags=language,title:format=duration",
+                 "-of", "json", path],
+                capture_output=True, text=True, timeout=60,
+                **_nice_kwargs(low)).stdout
             j = json.loads(out) if out else {}
         except Exception:
             j = {}
     else:
-        j = probe_via_ffmpeg(path)
+        j = probe_via_ffmpeg(path, low=low)
     fmt = j.get("format") or {}
     if fmt.get("duration"):
         try:
@@ -281,9 +308,53 @@ def get_probe(path):
         result["mode"] = "remux"
     elif vc:
         result["mode"] = "transcode"
-    with _probe_lock:
-        _probe_cache[key] = result
+    elif result["audio"]:
+        # Audio-only file (song): no video stream is NOT unsupported.
+        result["audioOnly"] = True
+        if (ext == "mp3" and ac == "mp3") or \
+                (ext in ("m4a", "mp4", "m4v", "mov", "aac") and ac in ("aac", "mp3")) or \
+                (ext in ("ogg", "oga") and ac in ("opus", "vorbis", "flac")) or \
+                (ext == "opus" and ac == "opus") or \
+                (ext == "flac" and ac == "flac") or \
+                (ext == "wav" and ac.startswith("pcm_")):
+            result["mode"] = "direct"
+        else:
+            # e.g. WMA / AC3 / DTS song: stream as AAC in fragmented MP4.
+            result["mode"] = "transcode"
+    _cache_put(_probe_cache, key, result, 256)
     return result
+
+
+def prewarm_probes(paths):
+    """Probe listed files in the background (low priority, sequential) so a
+    click hits the probe cache instead of paying an ffmpeg spawn first.
+    Pauses while a stream is playing; one prewarm at a time."""
+    if not FFMPEG:
+        return
+    with _probe_lock:
+        if _prewarm_busy["on"]:
+            return
+        _prewarm_busy["on"] = True
+
+    def work():
+        try:
+            for p in paths[:48]:
+                while True:
+                    with _current_lock:
+                        busy = _current["proc"] is not None and \
+                            _current["proc"].poll() is None
+                    if not busy:
+                        break
+                    threading.Event().wait(0.5)
+                try:
+                    get_probe(p, low=True)
+                except Exception:
+                    pass
+        finally:
+            with _probe_lock:
+                _prewarm_busy["on"] = False
+
+    threading.Thread(target=work, daemon=True).start()
 
 
 def shift_vtt(vtt, t):
@@ -411,6 +482,7 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             self.send_json({"path": folder, "parent": parent,
                             "folders": folders, "files": files})
+            prewarm_probes([f["path"] for f in files])
             return
 
         if path_only == "/api/probe":
@@ -465,14 +537,27 @@ class Handler(BaseHTTPRequestHandler):
                 track_i = 0
             src, map_args = f, ["-map", "0:%d" % track_i]
         # Full VTT, then shift cues by seek offset here (ffmpeg -ss does
-        # not reliably drop/shift subtitle cues).
+        # not reliably drop/shift subtitle cues). Cached unshifted so
+        # seeks/track switches never re-scan the whole file, and run at
+        # low priority so it cannot starve the stream starting beside it.
         try:
-            vtt = subprocess.run(
-                [FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin",
-                 "-i", src] + map_args + ["-f", "webvtt", "pipe:1"],
-                capture_output=True, timeout=120).stdout.decode("utf-8", "replace")
-        except Exception:
-            vtt = ""
+            st = os.stat(src)
+            cache_key = "%s|%s|%d|%d" % (src, ",".join(map_args),
+                                         st.st_size, st.st_mtime_ns)
+        except OSError:
+            cache_key = ""
+        vtt = _sub_cache.get(cache_key) if cache_key else None
+        if vtt is None:
+            try:
+                vtt = subprocess.run(
+                    [FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin",
+                     "-i", src] + map_args + ["-f", "webvtt", "pipe:1"],
+                    capture_output=True, timeout=120,
+                    **_nice_kwargs(True)).stdout.decode("utf-8", "replace")
+            except Exception:
+                vtt = ""
+            if cache_key and vtt:
+                _cache_put(_sub_cache, cache_key, vtt, 32)
         vtt = shift_vtt(vtt, t)
         if not vtt:
             vtt = "WEBVTT\n"
@@ -494,7 +579,11 @@ class Handler(BaseHTTPRequestHandler):
         quality = q.get("quality") or "auto"
         probe = get_probe(f)
         mode = probe["mode"] if probe else "unsupported"
-        if quality == "480" and FFMPEG:
+        # Resume/seek past the end would make ffmpeg emit an empty stream
+        # Chrome cannot start; clamp to just before the end instead.
+        if probe and probe["duration"] > 2 and t >= probe["duration"]:
+            t = probe["duration"] - 1
+        if quality == "480" and FFMPEG and probe and probe["video"]:
             mode = "transcode"
         if mode == "direct" and audio_idx > 0 and FFMPEG:
             mode = "remux"
@@ -525,11 +614,11 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                     return
             ext = os.path.splitext(f)[1].lower()
-            ctype = "video/mp4"
-            if ext == ".webm":
-                ctype = "video/webm"
-            elif ext == ".mov":
-                ctype = "video/quicktime"
+            ctype = {".webm": "video/webm", ".mov": "video/quicktime",
+                     ".mp3": "audio/mpeg", ".m4a": "audio/mp4",
+                     ".aac": "audio/aac", ".flac": "audio/flac",
+                     ".ogg": "audio/ogg", ".oga": "audio/ogg",
+                     ".opus": "audio/ogg", ".wav": "audio/wav"}.get(ext, "video/mp4")
             try:
                 self.send_response(206 if is_range else 200)
                 if is_range:
@@ -543,7 +632,7 @@ class Handler(BaseHTTPRequestHandler):
                 with open(f, "rb") as fh:
                     fh.seek(start)
                     while remaining > 0:
-                        chunk = fh.read(min(65536, remaining))
+                        chunk = fh.read(min(131072, remaining))
                         if not chunk:
                             break
                         self.wfile.write(chunk)
@@ -558,19 +647,25 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         has_audio = bool(probe and probe["audio"])
+        has_video = bool(probe and probe["video"])
         audio_codec = ""
         if has_audio and audio_idx < len(probe["audio"]):
             audio_codec = probe["audio"][audio_idx]["codec"]
         args = [FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin",
-                "-ss", "%.2f" % t, "-i", f, "-map", "0:v:0"]
+                "-ss", "%.2f" % t, "-i", f]
+        if has_video:
+            args += ["-map", "0:v:0"]
         if has_audio:
             args += ["-map", "0:a:%d" % audio_idx]
         args += ["-sn", "-dn"]
-        if mode == "remux":
-            args += ["-c:v", "copy"]
+        if mode == "remux" or not has_video:
+            # Audio-only (song) lands here too: no -map 0:v:0 to fail on,
+            # copy Chrome-safe audio, else AAC in fragmented MP4.
+            if has_video:
+                args += ["-c:v", "copy"]
             if audio_codec in ("aac", "mp3"):
                 args += ["-c:a", "copy"]
-            else:
+            elif has_audio:
                 args += ["-c:a", "aac", "-b:a", "160k", "-ac", "2"]
         else:
             cap_h = 720
@@ -593,13 +688,16 @@ class Handler(BaseHTTPRequestHandler):
                 if ENCODER == "h264_amf":
                     args += ["-quality", "speed"]
             else:
-                args += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+                args += ["-c:v", "libx264", "-preset", "ultrafast",
+                         "-tune", "zerolatency", "-crf", "23",
                          "-profile:v", "high", "-level", "4.1", "-pix_fmt", "yuv420p"]
             if has_audio:
                 args += ["-c:a", "aac", "-b:a", "160k", "-ac", "2"]
-        args += ["-avoid_negative_ts", "make_zero",
+        # 0.5s fragments + flush every packet: Chrome gets a complete
+        # playable fragment roughly twice as soon as with 1s fragments.
+        args += ["-avoid_negative_ts", "make_zero", "-flush_packets", "1",
                  "-movflags", "+frag_keyframe+empty_moov+default_base_moof",
-                 "-frag_duration", "1000000", "-f", "mp4", "pipe:1"]
+                 "-frag_duration", "500000", "-f", "mp4", "pipe:1"]
         self.pipe_ffmpeg(args)
 
     def pipe_ffmpeg(self, args):
